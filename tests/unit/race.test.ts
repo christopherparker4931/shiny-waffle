@@ -144,3 +144,16 @@ describe('positions', () => {
     expect(order[1]).toBe('r0');
   });
 });
+
+describe('after the player finishes', () => {
+  it('keeps scoring racers without a finishTime', () => {
+    let r = started();
+    r = { ...r, racers: r.racers.map((x) => ({ ...x, lap: 2, nextCheckpoint: 0, lapTimes: [10, 10] })) };
+    const pi = r.racers.findIndex((x) => x.isPlayer);
+    r = visit(r, pi, [0]);
+    expect(r.phase).toBe('finished');
+    const other = pi === 0 ? 1 : 0;
+    r = visit(r, other, [0]);
+    expect(r.racers[other].finishTime).toBeDefined();
+  });
+});
