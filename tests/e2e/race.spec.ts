@@ -117,3 +117,47 @@ test('30 s of keyboard driving logs no console errors', async ({ page }) => {
   });
   expect(errors).toEqual([]);
 });
+
+async function toResults(page: Page): Promise<void> {
+  await toRace(page, '?debug');
+  await page.waitForFunction(() => (window as unknown as { __game: () => { phase: string } }).__game().phase === 'racing', null, { timeout: 20_000 });
+  await page.evaluate(() => (window as unknown as { __finishPlayer: () => void }).__finishPlayer());
+  await expect(page.getByTestId('results')).toBeVisible({ timeout: 15_000 });
+}
+
+test('results list unfinished racers with "—"; Menu goes to the Title (not character select)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await toResults(page);
+  const rows = page.locator('.results-list li');
+  await expect(rows).toHaveCount(6);
+  await expect(rows.first()).toHaveClass(/me/);
+  await expect(rows.first().locator('.rtime')).toHaveText(/^\d+:\d\d\.\d\d$/);
+  await expect(rows.filter({ hasText: '—' })).toHaveCount(5);
+  await expect(page.getByTestId('best-lap')).toHaveText(/Your best lap: \d+:\d\d\.\d\d/);
+  await page.getByTestId('menu').click();
+  await expect(page.getByTestId('title-start')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('title-start')).toBeVisible();
+  await expect(page.getByTestId('char-emberVale')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('results Retry starts a new countdown', async ({ page }) => {
+  const errors = collectErrors(page);
+  await toResults(page);
+  await page.getByTestId('retry').click();
+  await expect(page.getByTestId('results')).toHaveCount(0);
+  await expect(page.getByTestId('countdown')).toBeVisible();
+  await expect(page.getByTestId('timer')).toHaveText('0:00.00');
+  await expect(page.getByTestId('lap')).toHaveText('LAP 1/3');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __game: () => { mode: string; phase: string } }).__game()))
+    .toMatchObject({ mode: 'race', phase: 'countdown' });
+  expect(errors).toEqual([]);
+});
+
+test('without ?debug the test hooks are absent', async ({ page }) => {
+  await page.goto('/shiny-waffle/?autopilot');
+  await expect(page.getByTestId('title-start')).toBeVisible();
+  expect(await page.evaluate(() => typeof (window as unknown as { __game?: unknown }).__game)).toBe('undefined');
+  expect(await page.evaluate(() => typeof (window as unknown as { __finishPlayer?: unknown }).__finishPlayer)).toBe('undefined');
+});

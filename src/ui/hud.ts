@@ -199,13 +199,17 @@ export class Hud {
     const sub = el('div', 'logo-sub', 'Lava Temple · first slice');
     const tap = el('button', 'cta pulse', 'Tap to start');
     tap.dataset.testid = 'title-start';
-    this.screen.append(logo, sub, tap);
-    this.screen.hidden = false;
-    const go = (e: Event) => {
+    // The tap target is a fresh element, not the persistent `.screen`: a listener added to an
+    // ancestor during a click (e.g. Results → Menu) would otherwise fire for that same click.
+    const area = el('div', 'title-area');
+    area.dataset.testid = 'title';
+    area.append(logo, sub, tap);
+    area.addEventListener('click', (e) => {
       e.preventDefault();
       onStart();
-    };
-    this.screen.addEventListener('click', go, { once: true });
+    }, { once: true });
+    this.screen.append(area);
+    this.screen.hidden = false;
   }
 
   showSelect(chars: Character[], portraits: Map<string, string>, onStart: (id: string) => void): void {

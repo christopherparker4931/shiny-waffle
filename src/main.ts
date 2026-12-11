@@ -20,7 +20,8 @@ const AI_SKILL = 0.7;
 /** `?hq` keeps the full pixel ratio (no automatic quality drop). */
 const PIN_QUALITY = new URLSearchParams(location.search).has('hq');
 /** `?autopilot` lets the AI drive the player's kart (demos, headless perf runs). */
-const AUTOPILOT = new URLSearchParams(location.search).has('autopilot');
+const DEBUG = debugEnabled();
+const AUTOPILOT = DEBUG && new URLSearchParams(location.search).has('autopilot');
 const QUALITY_WARMUP = 1; // s ignored before measuring fps
 const IDLE: InputState = { steer: 0, brake: false, drift: false, special: false };
 
@@ -37,7 +38,7 @@ gameEl.appendChild(renderer.domElement);
 
 const world = new RaceScene(track);
 const hud = new Hud(uiEl);
-const debug = debugEnabled() ? new DebugOverlay(uiEl) : null;
+const debug = DEBUG ? new DebugOverlay(uiEl) : null;
 
 type Mode = 'title' | 'select' | 'race' | 'results';
 let mode: Mode = 'title';
@@ -264,11 +265,18 @@ function showResults(): void {
 
 showTitle();
 
-// Test hook (read-only snapshot) for e2e checks.
-(window as unknown as { __game: () => unknown }).__game = () => ({
-  mode,
-  phase: race?.phase ?? null,
-  time: race?.time ?? 0,
-  paused,
-  pixelRatio,
-});
+// Debug-only test hooks (absent without ?debug).
+if (DEBUG) {
+  const w = window as unknown as { __game: () => unknown; __finishPlayer: () => void };
+  w.__game = () => ({ mode, phase: race?.phase ?? null, time: race?.time ?? 0, paused, pixelRatio });
+  /** Marks the player as finished now (one lap at the current time), so results come up in 3 s. */
+  w.__finishPlayer = () => {
+    if (!race || race.phase !== 'racing') return;
+    const t = race.time;
+    race = {
+      ...race,
+      phase: 'finished',
+      racers: race.racers.map((x) => (x.isPlayer ? { ...x, lap: race!.laps, lapTimes: [t], finishTime: t } : x)),
+    };
+  };
+}
