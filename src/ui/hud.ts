@@ -1,14 +1,11 @@
+import { formatLap } from '../game/share';
 import type { Character } from '../game/characters';
 import type { InputState } from '../game/types';
 import { buttonRects, type ControlLayout } from './touch';
 
 /** 72.4 -> "1:12.40" (rounded to centiseconds). */
 export function formatTime(seconds: number): string {
-  const cs = Math.max(0, Math.round(seconds * 100));
-  const m = Math.floor(cs / 6000);
-  const s = Math.floor((cs % 6000) / 100);
-  const c = cs % 100;
-  return `${m}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
+  return formatLap(seconds);
 }
 
 export function ordinal(n: number): string {
@@ -304,8 +301,15 @@ export class Hud {
     if (o.onShare) {
       const share = el('button', 'cta', 'Share');
       share.dataset.testid = 'share';
+      let busy = false;
       share.addEventListener('click', () => {
-        void o.onShare!().then((r) => {
+        if (busy) return;
+        busy = true;
+        share.disabled = true;
+        void o.onShare!().finally(() => {
+          busy = false;
+          share.disabled = false;
+        }).then((r) => {
           if (r === 'cancelled') return;
           if (r === 'shown') {
             textBox.value = o.shareText ?? '';

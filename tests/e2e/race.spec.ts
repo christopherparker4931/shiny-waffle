@@ -188,3 +188,20 @@ test('results Share: shows the text in a box when nothing can share or copy', as
   await expect(page.getByTestId('share-text')).toBeVisible();
   await expect(page.getByTestId('share-text')).toHaveValue(/on Lava Temple!/);
 });
+
+test('results Share: a double tap calls share once', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __shareCalls: number };
+    w.__shareCalls = 0;
+    Object.defineProperty(navigator, 'share', {
+      value: () => { w.__shareCalls++; return new Promise((r) => setTimeout(r, 800)); },
+      configurable: true,
+    });
+  });
+  await toResults(page);
+  const btn = page.getByTestId('share');
+  await btn.dispatchEvent('click');
+  await btn.dispatchEvent('click');
+  await expect(page.getByTestId('toast')).toHaveText('Shared!');
+  expect(await page.evaluate(() => (window as unknown as { __shareCalls: number }).__shareCalls)).toBe(1);
+});

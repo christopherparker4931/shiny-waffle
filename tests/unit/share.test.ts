@@ -12,6 +12,7 @@ describe('formatLap / shareText', () => {
   it('formats lap times', () => {
     expect(formatLap(72.4)).toBe('1:12.40');
     expect(formatLap(9.999)).toBe('0:10.00');
+    expect(formatLap(59.999)).toBe('1:00.00');
   });
   it('builds the exact share text', () => {
     expect(shareText('Lava Temple', 72.4)).toBe('Beat my 1:12.40 on Lava Temple! https://christopherparker4931.github.io/shiny-waffle/');
@@ -43,6 +44,12 @@ describe('best lap storage', () => {
     expect(s.get('a')).toBe('1');
     expect(saveBestIfFaster(s, 'T', 50)).toBe(true);
     expect(loadBest(s, 'T')).toBe(50);
+  });
+  it('safeStorage returns the latest write when getItem works but setItem throws', () => {
+    vi.stubGlobal('localStorage', { getItem: () => '80', setItem: () => { throw new Error('quota'); } });
+    const s = safeStorage();
+    expect(saveBestIfFaster(s, 'T', 75)).toBe(true);
+    expect(loadBest(s, 'T')).toBe(75);
   });
   it('safeStorage works when localStorage is absent', () => {
     vi.stubGlobal('localStorage', undefined);

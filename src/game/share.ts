@@ -11,13 +11,16 @@ export function safeStorage(): Storage {
   const memory = new Map<string, string>();
   return {
     get(k) {
+      // Memory always holds the most recent write, even if localStorage rejected it.
+      const m = memory.get(k);
+      if (m !== undefined) return m;
       try {
         const v = localStorage.getItem(k);
         if (v !== null) return v;
       } catch {
-        /* fall through to memory */
+        /* storage unavailable */
       }
-      return memory.get(k) ?? null;
+      return null;
     },
     set(k, v) {
       memory.set(k, v);
