@@ -77,7 +77,7 @@ export function stepKart(k: KartState, input: InputState, stats: Stats, track: T
 
   // Steering.
   let steer = Math.max(-1, Math.min(1, input.steer));
-  if (drifting) steer = Math.max(-1.3, Math.min(1.3, driftDir * 0.8 + steer * 0.5));
+  if (drifting) steer = driftDir * (0.6 + 0.4 * Math.max(-1, Math.min(1, steer * driftDir)));
   const speedFactor = Math.min(1, Math.abs(speed) / 8);
   heading += steer * BASE_TURN * f(stats.grip) * speedFactor * Math.sign(speed || 1) * dt;
 

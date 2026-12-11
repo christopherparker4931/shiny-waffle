@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildTrack } from '../../src/game/track';
+import { lavaTemple } from '../../src/game/tracks/lavaTemple';
 import type { TrackDef } from '../../src/game/track';
 import { KART, newKart, stepKart } from '../../src/game/kart';
 import type { KartState } from '../../src/game/kart';
@@ -129,5 +130,66 @@ describe('stepKart', () => {
     expect(k).toEqual(frozen);
     expect(out).not.toBe(k);
     expect(out.immuneTime).toBeCloseTo(1 - DT);
+  });
+});
+
+describe('drifting on Lava Temple', () => {
+  const lava = buildTrack(lavaTemple);
+
+  function kartAt(s: number, lateral = 0): KartState {
+    const c = lava.sample(s);
+    const pos = { x: c.pos.x - c.tangent.z * lateral, z: c.pos.z + c.tangent.x * lateral };
+    return { ...newKart(pos, Math.atan2(c.tangent.x, c.tangent.z)), speed: maxSpeed };
+  }
+
+  /** Drift with a simple P-controller on lateral error + heading error, for `secs`. */
+  function driftThrough(k: KartState, secs: number): { k: KartState; onRoad: boolean; wall: boolean } {
+    let onRoad = true, wall = false;
+    for (let i = 0; i < Math.round(secs / DT); i++) {
+      const p = lava.project(k.pos);
+      const c = lava.sample(p.s + 8);
+      const want = Math.atan2(c.tangent.x, c.tangent.z);
+      let he = want - k.heading;
+      he = Math.atan2(Math.sin(he), Math.cos(he));
+      const steer = Math.max(-1, Math.min(1, he * 2 + p.lateral * 0.1));
+      // While drifting the steer input maps to a yaw factor 0.6 + 0.4*(steer*dir); invert it
+      // so the controller's desired yaw `steer` is achieved. Start the drift in the curve's direction.
+      let input = steer;
+      if (k.drifting) {
+        const f = Math.max(0.2, Math.min(1, steer * k.driftDir));
+        input = k.driftDir * ((f - 0.6) / 0.4);
+      } else if (Math.abs(steer) < 0.3) input = 0.3 * Math.sign(steer || 1);
+      const inp = { steer: input, brake: false, drift: true, special: false };
+      k = stepKart(k, inp, stats, lava, DT);
+      const surf = lava.surfaceAt(k.pos);
+      if (surf === 'wall') wall = true;
+      if (surf !== 'road') onRoad = false;
+    }
+    return { k, onRoad, wall };
+  }
+
+  it('can drive a >=1.3 s drift through the s~780 sweeper without hitting a wall, then boost', () => {
+    const r = driftThrough(kartAt(780), 1.4);
+    expect(r.k.drifting).toBe(true);
+    expect(r.wall).toBe(false);
+    expect(r.onRoad).toBe(true);
+    const rel = stepKart(r.k, { steer: 0, brake: false, drift: false, special: false }, stats, lava, 0);
+    expect(rel.boostTime).toBe(0.9);
+  });
+
+  it('can brake through the s~305 hairpin without hitting a wall', () => {
+    let k = kartAt(285);
+    k = { ...k, speed: 14 };
+    let wall = false;
+    for (let i = 0; i < 60 * 5; i++) {
+      const p = lava.project(k.pos);
+      const c = lava.sample(p.s + 6);
+      let he = Math.atan2(c.tangent.x, c.tangent.z) - k.heading;
+      he = Math.atan2(Math.sin(he), Math.cos(he));
+      const steer = Math.max(-1, Math.min(1, he * 2 + p.lateral * 0.1));
+      k = stepKart(k, { steer, brake: k.speed > 14, drift: false, special: false }, stats, lava, DT);
+      if (lava.surfaceAt(k.pos) === 'wall') wall = true;
+    }
+    expect(wall).toBe(false);
   });
 });
