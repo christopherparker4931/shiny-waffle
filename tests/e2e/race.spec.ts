@@ -1,0 +1,119 @@
+import { test, expect, type Page } from '@playwright/test';
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+async function toRace(page: Page, query = ''): Promise<void> {
+  await page.goto(`/shiny-waffle/${query}`);
+  await page.getByTestId('title-start').click();
+  await page.getByTestId('char-emberVale').click();
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('countdown')).toBeVisible();
+}
+
+const timer = (page: Page) => page.getByTestId('timer');
+const seconds = (t: string) => {
+  const m = /^(\d+):(\d\d)\.(\d\d)$/.exec(t);
+  if (!m) throw new Error(`bad timer text ${t}`);
+  return Number(m[1]) * 60 + Number(m[2]) + Number(m[3]) / 100;
+};
+async function readTimer(page: Page): Promise<number> {
+  return seconds((await timer(page).textContent()) ?? '');
+}
+async function timerRunning(page: Page): Promise<void> {
+  await expect.poll(() => readTimer(page), { timeout: 15_000 }).toBeGreaterThan(0);
+  const a = await readTimer(page);
+  await expect.poll(() => readTimer(page), { timeout: 5_000 }).toBeGreaterThan(a);
+}
+
+test('tap through to the race: countdown, then the timer runs', async ({ page }) => {
+  const errors = collectErrors(page);
+  await toRace(page);
+  await expect(page.getByTestId('countdown')).toHaveText(/ROUND 1 — RACE!|^[123]$/);
+  await expect(page.getByTestId('timer')).toHaveText('0:00.00');
+  await expect(page.getByTestId('lap')).toHaveText('LAP 1/3');
+  await expect(page.getByTestId('position')).toHaveText(/^[1-6](st|nd|rd|th)$/);
+  await page.waitForTimeout(4000);
+  await timerRunning(page);
+  expect(errors).toEqual([]);
+});
+
+test('portrait pauses with rotate screen; landscape resumes and resizes the canvas', async ({ page }) => {
+  const errors = collectErrors(page);
+  await toRace(page);
+  await page.waitForTimeout(4000);
+  await timerRunning(page);
+
+  const land = page.viewportSize()!;
+  await page.setViewportSize({ width: land.height, height: land.width });
+  await expect(page.getByTestId('rotate')).toBeVisible();
+  await page.waitForTimeout(200); // let the in-flight frame land
+  const t1 = await readTimer(page);
+  await page.waitForTimeout(1200);
+  expect(await readTimer(page)).toBe(t1);
+
+  await page.setViewportSize(land);
+  await expect(page.getByTestId('rotate')).toBeHidden();
+  await expect.poll(() => readTimer(page), { timeout: 5_000 }).toBeGreaterThan(t1);
+  const size = await page.evaluate(() => {
+    const c = document.querySelector('#game canvas') as HTMLCanvasElement;
+    return {
+      cw: c.clientWidth, ch: c.clientHeight, w: c.width, h: c.height,
+      iw: window.innerWidth, ih: window.innerHeight, pr: Number(c.dataset.pixelRatio),
+    };
+  });
+  expect(size.cw).toBe(size.iw);
+  expect(size.ch).toBe(size.ih);
+  expect(size.iw).toBe(land.width);
+  expect(size.ih).toBe(land.height);
+  expect(size.w).toBe(Math.floor(size.iw * size.pr));
+  expect(size.h).toBe(Math.floor(size.ih * size.pr));
+  expect(errors).toEqual([]);
+});
+
+test('?debug shows the fps overlay and the race stays within 120 draw calls', async ({ page }) => {
+  await toRace(page, '?debug');
+  const dbg = page.getByTestId('debug');
+  await expect(dbg).toBeVisible();
+  await expect(dbg).toHaveText(/fps \d+/, { timeout: 10_000 });
+  await page.waitForTimeout(5000); // into the racing phase with sparks/effects possible
+  const calls = Number(await dbg.getAttribute('data-max-calls'));
+  expect(calls).toBeGreaterThan(10);
+  expect(calls).toBeLessThanOrEqual(120);
+  console.log(`debug overlay: ${await dbg.textContent()}`);
+});
+
+test('without ?debug there is no fps overlay', async ({ page }) => {
+  await toRace(page);
+  await page.waitForTimeout(1000);
+  await expect(page.getByTestId('debug')).toHaveCount(0);
+});
+
+test('30 s of keyboard driving logs no console errors', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = collectErrors(page);
+  await toRace(page);
+  await page.waitForTimeout(4000);
+  const t0 = Date.now();
+  let i = 0;
+  while (Date.now() - t0 < 30_000) {
+    const key = i % 2 ? 'ArrowLeft' : 'ArrowRight';
+    await page.keyboard.down(key);
+    if (i % 3 === 0) await page.keyboard.down('Space');
+    await page.waitForTimeout(700);
+    await page.keyboard.up('Space');
+    await page.keyboard.up(key);
+    if (i % 5 === 4) await page.keyboard.press('ShiftLeft');
+    await page.waitForTimeout(300);
+    i++;
+  }
+  await timerRunning(page).catch(async () => {
+    // The race may have finished (results screen) — also fine.
+    await expect(page.getByTestId('results')).toBeVisible();
+  });
+  expect(errors).toEqual([]);
+});
