@@ -61,25 +61,79 @@ describe('stepKart', () => {
     expect(k.speed).toBeLessThanOrEqual(KART.offroadMultiplier * maxSpeed + 1e-6);
   });
 
-  it('pushes back from a wall and loses speed without stopping', () => {
+  // Updated for the soft-wall rule (spec 8.3): a hit costs x0.75 once (not x0.5 on every contact),
+  // turns the heading along the wall, and starts a cooldown before another loss can apply.
+  it('bounces softly off a wall: pushed back, heading along the wall, one x0.75 loss, then a cooldown', () => {
     const s = track.sample(0);
     const left = { x: -s.tangent.z, z: s.tangent.x };
-    // Aim the kart at the left wall from the road edge.
+    // Aim the kart straight at the left wall from the road edge.
     const pos = { x: s.pos.x + left.x * 9.5, z: s.pos.z + left.z * 9.5 };
-    let k = newKart(pos, Math.atan2(left.x, left.z));
+    let k = newKart(pos, Math.atan2(left.x, left.z) + 0.05); // just forward of square-on
     k = { ...k, speed: maxSpeed };
     let hit = false;
     for (let i = 0; i < 120; i++) {
-      const before = k.speed;
+      const before = k;
       k = stepKart(k, idle, stats, track, DT);
       expect(track.surfaceAt(k.pos)).not.toBe('wall');
-      if (k.speed < before * 0.6) {
+      if (k.speed < before.speed * 0.8) {
         hit = true;
-        expect(k.speed).toBeGreaterThan(0);
+        expect(k.speed).toBeGreaterThan(before.speed * 0.7);
+        expect(k.wallCooldown).toBeCloseTo(0.3);
+        // Heading now runs along the track (forward, the tangent nearest the old heading).
+        const t = track.sample(track.project(k.pos).s).tangent;
+        const fwd = Math.sin(k.heading) * t.x + Math.cos(k.heading) * t.z;
+        expect(fwd).toBeGreaterThan(0.999);
         break;
       }
     }
     expect(hit).toBe(true);
+  });
+
+  it('a second wall contact inside the cooldown costs no speed', () => {
+    const s = track.sample(0);
+    const left = { x: -s.tangent.z, z: s.tangent.x };
+    const pos = { x: s.pos.x + left.x * 12.4, z: s.pos.z + left.z * 12.4 };
+    const k0 = { ...newKart(pos, Math.atan2(left.x, left.z)), speed: 10, wallCooldown: 0.2 };
+    const k1 = stepKart(k0, idle, stats, track, DT);
+    expect(track.surfaceAt(k1.pos)).not.toBe('wall');
+    expect(k1.speed).toBeGreaterThan(9.9);
+    expect(k1.wallCooldown).toBeCloseTo(0.2 - DT);
+  });
+
+  it('is pure with the wall cooldown (input kart unchanged, cooldown counts down)', () => {
+    const k = { ...startKart(), wallCooldown: 0.25 };
+    const snap = JSON.stringify(k);
+    const out = stepKart(k, idle, stats, track, DT);
+    expect(JSON.stringify(k)).toBe(snap);
+    expect(out.wallCooldown).toBeCloseTo(0.25 - DT);
+  });
+
+  describe('scraping the outside wall of the Lava Temple straight at full throttle', () => {
+    // The wall borders the offroad band, so the fastest a wall-scraping kart can go is the
+    // offroad cap (0.5 x max). "Keeps >= 60% of max speed" is measured against that cap.
+    const lavaT = buildTrack(lavaTemple);
+    const wallCap = KART.offroadMultiplier * maxSpeed;
+    for (const v0 of [14, maxSpeed]) {
+      for (const deg of [5, 20, 45]) {
+        it(`${deg} deg at ${v0.toFixed(0)} m/s keeps >= 60% over 3 s and never ends in the wall`, () => {
+          const c = lavaT.sample(10);
+          const right = { x: c.tangent.z, z: -c.tangent.x };
+          const pos = { x: c.pos.x + right.x * 10, z: c.pos.z + right.z * 10 }; // in the offroad band, 3 m from the wall
+          let k = { ...newKart(pos, Math.atan2(c.tangent.x, c.tangent.z) + (deg * Math.PI) / 180), speed: v0 };
+          let touched = false;
+          let min = Infinity;
+          for (let i = 0; i < 180; i++) {
+            k = stepKart(k, idle, stats, lavaT, DT);
+            expect(lavaT.surfaceAt(k.pos)).not.toBe('wall');
+            if (lavaT.project(k.pos).lateral < -12.4) touched = true;
+            if (touched) min = Math.min(min, k.speed);
+          }
+          expect(touched).toBe(true);
+          expect(min).toBeGreaterThanOrEqual(0.6 * wallCap);
+          expect(k.speed).toBeGreaterThanOrEqual(0.75 * wallCap);
+        });
+      }
+    }
   });
 
   it('boosts after a 1.3 s drift and may exceed max speed', () => {

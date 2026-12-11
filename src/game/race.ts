@@ -1,6 +1,6 @@
 import type { Character } from './characters';
 import type { KartState } from './kart';
-import { newKart, stepKart, KART } from './kart';
+import { newKart, stepKart, wallContact, KART } from './kart';
 import type { Track } from './track';
 import type { InputState, Stats, Vec2 } from './types';
 import { SPECIALS, TRAIL_INTERVAL, chargeMeter, newSpecialState, tryActivate } from './specials';
@@ -127,18 +127,18 @@ function progressOf(x: Racer, track: Track): number {
   return x.lap + frac;
 }
 
-function clampWall(pos: Vec2, track: Track): Vec2 {
-  if (track.surfaceAt(pos) !== 'wall') return pos;
-  const p = track.project(pos);
-  const c = track.sample(p.s);
-  const edge = track.def.width / 2 + track.def.offroadWidth - 0.5;
-  const lat = Math.sign(p.lateral || 1) * edge;
-  return { x: c.pos.x + -c.tangent.z * lat, z: c.pos.z + c.tangent.x * lat };
+/**
+ * Displaced karts (bumps, rams, wave pushes) follow the same soft-wall rule as driving: back inside
+ * the offroad edge with the heading turned along the wall. No extra speed loss here, so pushes can
+ * never stack repeated losses.
+ */
+function clampWall(kart: KartState, pos: Vec2, track: Track): KartState {
+  const hit = wallContact(pos, kart.heading, track);
+  return hit ? { ...kart, pos: hit.pos, heading: hit.heading } : { ...kart, pos };
 }
 
 function displace(x: Racer, dx: number, dz: number, track: Track): Racer {
-  const pos = clampWall({ x: x.kart.pos.x + dx, z: x.kart.pos.z + dz }, track);
-  return { ...x, kart: { ...x.kart, pos } };
+  return { ...x, kart: clampWall(x.kart, { x: x.kart.pos.x + dx, z: x.kart.pos.z + dz }, track) };
 }
 
 export function stepRace(
@@ -250,7 +250,7 @@ export function stepRace(
   racers = racers.map((x, i) => {
     const m = moved[i];
     if (m.x === x.kart.pos.x && m.z === x.kart.pos.z) return x;
-    return { ...x, kart: { ...x.kart, pos: clampWall(m, track) } };
+    return { ...x, kart: clampWall(x.kart, m, track) };
   });
 
   // 5. Progress.

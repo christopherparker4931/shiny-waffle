@@ -22,7 +22,7 @@ function setup(r: RaceState, patch: (_x: RaceState['racers'][number], i: number)
   return { ...r, racers: r.racers.map((_x, i) => ({ ..._x, ...patch(_x, i) })) };
 }
 function at(x: number, z: number, speed = 0, heading = Math.PI / 2) {
-  return { kart: { pos: { x, z }, heading, speed, drifting: false, driftDir: 0 as const, driftCharge: 0, boostTime: 0, immuneTime: 0 } };
+  return { kart: { pos: { x, z }, heading, speed, drifting: false, driftDir: 0 as const, driftCharge: 0, boostTime: 0, immuneTime: 0, wallCooldown: 0 } };
 }
 // r0 emberVale (sparkTrail), r1 tidecaller (waveSurge), r2 ironMantis (ram)
 const parked = (i: number) => at(-100 + i * 0, -60 - i * 20); // far from track centre but well off... overridden per test
