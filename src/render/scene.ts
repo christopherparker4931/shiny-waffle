@@ -1,5 +1,6 @@
 import {
   BackSide,
+  Box3,
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
@@ -69,8 +70,12 @@ interface View {
   ring: Mesh;
   ringMat: MeshBasicMaterial;
   kind: Character['special'];
-  offset: Vec2; // rendered = simulated + offset; decays to 0
-  prev: Vec2;
+  offset: Vec2; // rendered = interpolated sim + offset; decays to 0
+  prev: Vec2; // sim position after the latest step
+  /** Interpolation start: sim state before the latest step (shifted by any jump the offset absorbed). */
+  from: Vec2;
+  fromHeading: number;
+  simHeading: number;
   driftYaw: number;
   turnRate: number;
   lastHeading: number;
@@ -186,6 +191,10 @@ export class RaceScene {
   private q = new Quaternion();
   private up = new Vector3(0, 1, 0);
   private ringGeo = new RingGeometry(0.82, 1, 40);
+  /** White down-pointing marker floating over the player's kart (one draw call). */
+  private marker: Mesh;
+  private markerY = 2.2;
+  private playerId: string | null = null;
   private center: Vec2 = { x: 0, z: 0 };
   private radius = 100;
 
@@ -205,6 +214,11 @@ export class RaceScene {
     this.buildProps();
 
     s.add(this.racersGroup);
+
+    const markerGeo = new ConeGeometry(0.34, 0.6, 4);
+    markerGeo.rotateX(Math.PI); // tip down
+    this.marker = new Mesh(markerGeo, new MeshBasicMaterial({ color: 0xffffff, fog: false }));
+    this.marker.visible = false;
 
     const blobMat = new MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false });
     const blobGeo = new PlaneGeometry(2.3, 3.0);
@@ -483,6 +497,10 @@ export class RaceScene {
       ring.rotation.x = -Math.PI / 2;
       ring.visible = false;
       this.racersGroup.add(model, ring);
+      if (r.isPlayer) {
+        this.playerId = r.id;
+        this.markerY = new Box3().setFromObject(model).max.y + 0.55;
+      }
       this.views.set(r.id, {
         id: r.id,
         model,
@@ -492,11 +510,16 @@ export class RaceScene {
         kind: c.special,
         offset: { x: 0, z: 0 },
         prev: { ...r.kart.pos },
+        from: { ...r.kart.pos },
+        fromHeading: r.kart.heading,
+        simHeading: r.kart.heading,
         driftYaw: 0,
         turnRate: 0,
         lastHeading: r.kart.heading,
       });
     }
+    this.marker.visible = this.playerId !== null;
+    this.racersGroup.add(this.marker);
     this.snapCam = true;
   }
 
@@ -505,6 +528,8 @@ export class RaceScene {
     for (const v of this.views.values()) v.ringMat.dispose();
     this.racersGroup.clear();
     this.views.clear();
+    this.playerId = null;
+    this.marker.visible = false;
     this.sparks.count = 0;
     this.trail.count = 0;
     this.blobs.count = 0;
@@ -522,11 +547,17 @@ export class RaceScene {
       const ex = v.prev.x + Math.sin(k.heading) * k.speed * dt;
       const ez = v.prev.z + Math.cos(k.heading) * k.speed * dt;
       const dx = k.pos.x - ex, dz = k.pos.z - ez;
+      v.from = { ...v.prev };
       if (dx * dx + dz * dz > 0.0025) {
         v.offset.x -= dx;
         v.offset.z -= dz;
+        // Shift the interpolation start by the same jump so interpolation + offset stay continuous.
+        v.from.x += dx;
+        v.from.z += dz;
       }
       v.prev = { ...k.pos };
+      v.fromHeading = v.simHeading;
+      v.simHeading = k.heading;
     }
   }
 
@@ -545,7 +576,11 @@ export class RaceScene {
     return 0;
   }
 
-  update(race: RaceState, dt: number, focusId: string | null): void {
+  /**
+   * `alpha` (0..1, from the fixed-step loop) interpolates each kart between its state before and
+   * after the latest simulation step; the bump-smoothing offset is added on top.
+   */
+  update(race: RaceState, dt: number, focusId: string | null, alpha = 1): void {
     this.time += dt;
     const decay = Math.exp(-dt / SMOOTH_TAU);
     let sparkN = 0, trailN = 0, blobN = 0;
@@ -559,31 +594,34 @@ export class RaceScene {
       const k = r.kart;
       v.offset.x *= decay;
       v.offset.z *= decay;
-      const px = k.pos.x + v.offset.x, pz = k.pos.z + v.offset.z;
+      const a = Math.min(1, Math.max(0, alpha));
+      const px = v.from.x + (k.pos.x - v.from.x) * a + v.offset.x;
+      const pz = v.from.z + (k.pos.z - v.from.z) * a + v.offset.z;
+      const heading = v.fromHeading + Math.atan2(Math.sin(k.heading - v.fromHeading), Math.cos(k.heading - v.fromHeading)) * a;
       const jy = this.jumpHeight({ x: px, z: pz });
 
-      const dh = Math.atan2(Math.sin(k.heading - v.lastHeading), Math.cos(k.heading - v.lastHeading));
-      v.lastHeading = k.heading;
+      const dh = Math.atan2(Math.sin(heading - v.lastHeading), Math.cos(heading - v.lastHeading));
+      v.lastHeading = heading;
       if (dt > 0) v.turnRate += (dh / dt - v.turnRate) * Math.min(1, dt * 8);
       const targetDrift = k.drifting ? k.driftDir * 0.38 : 0;
       v.driftYaw += (targetDrift - v.driftYaw) * Math.min(1, dt * 10);
 
       const m = v.model;
       toWorld(px, pz, jy, m.position);
-      m.rotation.y = yawOf(k.heading + v.driftYaw);
+      m.rotation.y = yawOf(heading + v.driftYaw);
       m.rotation.z = MathUtils.clamp(-v.turnRate * 0.06, -0.12, 0.12);
       m.rotation.x = jy > 0.6 ? -0.08 : 0;
       if (v.spinner) v.spinner.rotation.y += dt * (3 + Math.abs(k.speed) * 0.3);
 
       // Blob shadow.
       if (blobN < 8) {
-        this.q.setFromAxisAngle(this.up, yawOf(k.heading));
+        this.q.setFromAxisAngle(this.up, yawOf(heading));
         this.m4.compose(toWorld(px, pz, 0.04, this.tmp), this.q, this.tmp2.set(1, 1, 1));
         this.blobs.setMatrixAt(blobN++, this.m4);
       }
 
       // Local -> world helper for effects at the kart.
-      const yaw = yawOf(k.heading + v.driftYaw);
+      const yaw = yawOf(heading + v.driftYaw);
       const cy = Math.cos(yaw), sy = Math.sin(yaw);
       const local = (lx: number, ly: number, lz: number, out: Vector3) =>
         out.set(m.position.x + lx * cy + lz * sy, m.position.y + ly, m.position.z - lx * sy + lz * cy);
@@ -637,10 +675,15 @@ export class RaceScene {
         v.ringMat.opacity = 0.85 * (v.kind === 'waveSurge' ? 1 - u * 0.7 : 1);
       } else v.ring.visible = false;
 
+      if (r.id === this.playerId) {
+        toWorld(px, pz, this.markerY + jy + 0.12 * Math.sin(this.time * 4), this.marker.position);
+        this.marker.rotation.y = this.time * 2;
+      }
+
       if (r.id === focusId) {
         focusPos = m.position.clone();
         focusPos.y = jy * 0.6;
-        focusHeading = k.heading;
+        focusHeading = heading;
         focusBoost = k.boostTime > 0;
       }
     }

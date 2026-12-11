@@ -4,11 +4,14 @@ const MAX_STEPS = 5;
 /**
  * Fixed-step accumulator. `frame(nowMs)` runs whole `step(fixedDt)` calls for the time since the
  * previous frame (clamped to 0.1 s, at most 5 steps; any excess is dropped, never caught up), then
- * calls `render()` once. The first frame after creation or `reset()` only sets the baseline.
+ * calls `render(alpha)` once. `alpha = acc / fixedDt` in [0, 1] is how far the leftover time
+ * reaches into the next step, so the renderer can interpolate between the previous and current
+ * simulation states (no 1,1,0 step judder on 90/120 Hz screens). The first frame after creation or
+ * `reset()` only sets the baseline (alpha 0).
  */
 export function makeLoop(
   step: (dt: number) => void,
-  render: () => void,
+  render: (alpha: number) => void,
   fixedDt = 1 / 60,
 ): { frame(nowMs: number): void; reset(): void } {
   let last: number | null = null;
@@ -28,7 +31,7 @@ export function makeLoop(
         if (n === MAX_STEPS || acc < 0) acc = 0; // drop any backlog: no catch-up burst
       }
       last = nowMs;
-      render();
+      render(Math.min(1, Math.max(0, acc / fixedDt)));
     },
     reset(): void {
       last = null;
