@@ -7,9 +7,10 @@ import { newRace, positions, stepRace, type Controller, type RaceState } from '.
 import { buildTrack } from './game/track';
 import { lavaTemple } from './game/tracks/lavaTemple';
 import type { InputState } from './game/types';
-import { renderPortrait } from './render/models';
+import { disposePortraitRenderer, renderPortrait } from './render/models';
 import { RaceScene } from './render/scene';
 import { DebugOverlay, debugEnabled } from './ui/debug';
+import { installGestureGuards } from './ui/gestures';
 import { Hud, type ResultRow } from './ui/hud';
 import { Controls, type ControlLayout } from './ui/touch';
 
@@ -25,6 +26,9 @@ const DEBUG = debugEnabled();
 const AUTOPILOT = DEBUG && new URLSearchParams(location.search).has('autopilot');
 const QUALITY_WARMUP = 1; // s ignored before measuring fps
 const IDLE: InputState = { steer: 0, brake: false, drift: false, special: false };
+const RELOAD_AFTER = 3000; // ms without a WebGL context restore before offering a reload
+
+installGestureGuards();
 
 const track = buildTrack(lavaTemple);
 const gameEl = document.getElementById('game')!;
@@ -68,19 +72,87 @@ function layout(): ControlLayout {
 const isPortrait = (): boolean => window.innerHeight > window.innerWidth;
 let paused = false;
 
+function relayout(): void {
+  const l = layout();
+  hud.layoutButtons(l);
+  controls?.layout(l);
+}
+
 function resize(): void {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h);
   renderer.domElement.dataset.pixelRatio = String(pixelRatio);
   world.resize(w, h);
-  const l = layout();
-  hud.layoutButtons(l);
-  controls?.layout(l);
+  relayout();
   hud.setRotate(isPortrait());
 }
-window.addEventListener('resize', resize);
-window.addEventListener('orientationchange', resize);
+function onResize(): void {
+  resize();
+  // env(safe-area-inset-*) can still be stale right after a rotation: lay out again next frame.
+  requestAnimationFrame(relayout);
+}
+window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', onResize);
 resize();
+
+// ---------- suspend (tap to resume / pause menu / lost graphics) ----------
+
+/** Why the race is held still: null = running. While suspended nothing moves and input is ignored. */
+type Suspend = null | 'tap' | 'menu' | 'restoring' | 'reload';
+let suspended: Suspend = null;
+let contextLost = false;
+let reloadTimer = 0;
+
+const raceLive = (): boolean => mode === 'race' && race !== null && race.phase !== 'finished';
+
+function suspend(kind: Exclude<Suspend, null>): void {
+  controls?.releaseAll();
+  suspended = kind;
+  if (kind === 'menu') hud.showOverlay('menu', { onResume: resume, onQuit: showTitle });
+  else if (kind === 'tap') hud.showOverlay('tap', { onResume: resume });
+  else if (kind === 'restoring') hud.showOverlay('restoring');
+  else hud.showOverlay('reload', { onReload: () => location.reload() });
+}
+
+function resume(): void {
+  if (contextLost) return;
+  suspended = null;
+  hud.hideOverlay();
+  controls?.releaseAll();
+  loop.reset(); // no catch-up burst
+  lastNow = performance.now();
+  qualityAcc = -QUALITY_WARMUP;
+  qualityFrames = 0;
+}
+
+/** Coming back from a hidden tab, the lock screen or portrait: wait for a tap before racing on. */
+function holdForTap(): void {
+  if (raceLive() && suspended === null) suspend('tap');
+}
+
+hud.onPause = () => {
+  if (raceLive() && suspended === null) suspend('menu');
+};
+
+const canvas = renderer.domElement;
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); // allow the browser to restore the context
+  contextLost = true;
+  suspend('restoring');
+  clearTimeout(reloadTimer);
+  reloadTimer = window.setTimeout(() => {
+    if (contextLost) suspend('reload');
+  }, RELOAD_AFTER);
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  contextLost = false;
+  clearTimeout(reloadTimer);
+  if (raceLive()) suspend('tap');
+  else {
+    suspended = null;
+    hud.hideOverlay();
+  }
+});
 
 // ---------- simulation ----------
 
@@ -131,10 +203,10 @@ let qualityAcc = 0;
 let qualityFrames = 0;
 let qualityDropped = false;
 
-function render(): void {
+function render(alpha = 1): void {
   if (mode === 'race' && race) {
     const player = race.racers.find((r) => r.isPlayer)!;
-    world.update(race, frameDt, player.id);
+    world.update(race, frameDt, player.id, alpha);
     const order = positions(race, track);
     const elapsed = INTRO + 3 - intro - race.countdown + (race.phase === 'countdown' ? 0 : race.time);
     hud.update({
@@ -179,6 +251,7 @@ renderer.setAnimationLoop((now: number) => {
   const shouldPause = document.hidden || isPortrait();
   if (shouldPause) {
     paused = true;
+    holdForTap();
     lastNow = now;
     return;
   }
@@ -188,13 +261,24 @@ renderer.setAnimationLoop((now: number) => {
     qualityAcc = -QUALITY_WARMUP;
     qualityFrames = 0;
   }
+  if (suspended !== null) {
+    // Held still: draw the frozen race (no time passes, no steps). alpha 0 matches the first
+    // frame after resume (loop.reset), so the karts do not hop when the race continues.
+    lastNow = now;
+    frameDt = 0;
+    if (!contextLost) render(0);
+    return;
+  }
   frameDt = Math.min(0.1, Math.max(0, (now - lastNow) / 1000));
   lastNow = now;
   autoQuality();
   loop.frame(now);
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) paused = true;
+  if (document.hidden) {
+    paused = true;
+    holdForTap();
+  }
 });
 
 // ---------- screens ----------
@@ -209,6 +293,7 @@ function showSelect(): void {
   mode = 'select';
   if (!portraits) {
     portraits = new Map(CHARACTERS.map((c) => [c.id, renderPortrait(c, 192).toDataURL('image/png')]));
+    disposePortraitRenderer(); // cached as data URLs: free the second WebGL context
   }
   hud.showSelect(CHARACTERS, portraits, startRace);
 }
@@ -236,6 +321,10 @@ function startRace(charId: string): void {
 }
 
 function endRace(): void {
+  if (!contextLost) {
+    suspended = null;
+    hud.hideOverlay();
+  }
   controls?.dispose();
   controls = null;
   padEl.hidden = true;
@@ -278,7 +367,7 @@ showTitle();
 // Debug-only test hooks (absent without ?debug).
 if (DEBUG) {
   const w = window as unknown as { __game: () => unknown; __finishPlayer: () => void };
-  w.__game = () => ({ mode, phase: race?.phase ?? null, time: race?.time ?? 0, paused, pixelRatio, input: { ...(controls?.state ?? IDLE) } });
+  w.__game = () => ({ mode, phase: race?.phase ?? null, time: race?.time ?? 0, paused, suspended, pixelRatio, input: { ...(controls?.state ?? IDLE) } });
   /** Marks the player as finished now (one lap at the current time), so results come up in 3 s. */
   w.__finishPlayer = () => {
     if (!race || race.phase !== 'racing') return;

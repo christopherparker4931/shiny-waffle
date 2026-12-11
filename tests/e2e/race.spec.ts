@@ -42,7 +42,7 @@ test('tap through to the race: countdown, then the timer runs', async ({ page })
   expect(errors).toEqual([]);
 });
 
-test('portrait pauses with rotate screen; landscape resumes and resizes the canvas', async ({ page }) => {
+test('portrait pauses with rotate screen; landscape shows Tap to resume, frozen until tapped; canvas resized', async ({ page }) => {
   const errors = collectErrors(page);
   await toRace(page);
   await page.waitForTimeout(4000);
@@ -58,7 +58,15 @@ test('portrait pauses with rotate screen; landscape resumes and resizes the canv
 
   await page.setViewportSize(land);
   await expect(page.getByTestId('rotate')).toBeHidden();
+  await expect(page.getByTestId('tap-resume')).toBeVisible();
+  await page.waitForTimeout(1200);
+  expect(await readTimer(page)).toBe(t1); // still frozen: nothing moves until the tap
+
+  await page.getByTestId('overlay').click();
+  await expect(page.getByTestId('overlay')).toBeHidden();
   await expect.poll(() => readTimer(page), { timeout: 5_000 }).toBeGreaterThan(t1);
+  // No catch-up burst: right after resuming the timer is close to where it froze.
+  expect(await readTimer(page)).toBeLessThan(t1 + 1.5);
   const size = await page.evaluate(() => {
     const c = document.querySelector('#game canvas') as HTMLCanvasElement;
     return {
@@ -73,6 +81,95 @@ test('portrait pauses with rotate screen; landscape resumes and resizes the canv
   expect(size.w).toBe(Math.floor(size.iw * size.pr));
   expect(size.h).toBe(Math.floor(size.ih * size.pr));
   expect(errors).toEqual([]);
+});
+
+test('pause button: freezes the race, Resume continues, Quit goes to the title', async ({ page }) => {
+  const errors = collectErrors(page);
+  await toRace(page);
+  const pause = page.getByTestId('pause');
+  await expect(pause).toBeVisible();
+  // >= 44 px, top-centre, clear of the position/lap block and the timer.
+  const box = (await pause.boundingBox())!;
+  const vw = page.viewportSize()!.width;
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(box.x + box.width / 2 - vw / 2)).toBeLessThan(2);
+  for (const id of ['timer', 'position', 'lap']) {
+    const b = (await page.getByTestId(id).boundingBox())!;
+    const apart = b.x + b.width <= box.x || box.x + box.width <= b.x || b.y + b.height <= box.y || box.y + box.height <= b.y;
+    expect(apart, id).toBe(true);
+  }
+  await page.waitForTimeout(4000);
+  await timerRunning(page);
+
+  await pause.click();
+  await expect(page.getByTestId('resume')).toBeVisible();
+  await page.waitForTimeout(200);
+  const t1 = await readTimer(page);
+  await page.waitForTimeout(1000);
+  expect(await readTimer(page)).toBe(t1);
+  await page.getByTestId('resume').click();
+  await expect(page.getByTestId('overlay')).toBeHidden();
+  await expect.poll(() => readTimer(page), { timeout: 5_000 }).toBeGreaterThan(t1);
+
+  await pause.click();
+  await page.getByTestId('quit').click();
+  await expect(page.getByTestId('title-start')).toBeVisible();
+  await expect(page.getByTestId('overlay')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('WebGL context loss holds the race; restore asks for a tap', async ({ page }) => {
+  await toRace(page, '?debug');
+  await page.waitForTimeout(4000);
+  await timerRunning(page);
+  const lose = () => page.evaluate(() => {
+    const c = document.querySelector('#game canvas') as HTMLCanvasElement;
+    const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext;
+    const ext = gl.getExtension('WEBGL_lose_context')!;
+    (window as unknown as { __lc: WEBGL_lose_context }).__lc = ext;
+    ext.loseContext();
+  });
+  await lose();
+  await expect(page.getByTestId('overlay')).toHaveAttribute('data-kind', 'restoring');
+  const t1 = await readTimer(page);
+  await page.waitForTimeout(500);
+  expect(await readTimer(page)).toBe(t1);
+  await page.evaluate(() => (window as unknown as { __lc: WEBGL_lose_context }).__lc.restoreContext());
+  await expect(page.getByTestId('tap-resume')).toBeVisible();
+  await page.getByTestId('overlay').click();
+  await expect.poll(() => readTimer(page), { timeout: 5_000 }).toBeGreaterThan(t1);
+});
+
+test('WebGL context not restored within 3 s offers Tap to reload', async ({ page }) => {
+  await toRace(page);
+  await page.evaluate(() => {
+    const c = document.querySelector('#game canvas') as HTMLCanvasElement;
+    const gl = (c.getContext('webgl2') ?? c.getContext('webgl')) as WebGLRenderingContext;
+    gl.getExtension('WEBGL_lose_context')!.loseContext();
+  });
+  await expect(page.getByTestId('overlay')).toHaveAttribute('data-kind', 'restoring');
+  await expect(page.getByTestId('tap-reload')).toBeVisible({ timeout: 6_000 });
+});
+
+test('pinch and double-tap zoom guards are non-passive', async ({ page }) => {
+  await toRace(page);
+  const prevented = await page.evaluate(() => {
+    const fire = (t: EventTarget, type: string) => {
+      const e = new Event(type, { cancelable: true, bubbles: true });
+      t.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    const pad = document.getElementById('pad')!;
+    return {
+      gesturestart: fire(document, 'gesturestart'),
+      gesturechange: fire(document, 'gesturechange'),
+      touchmove: fire(pad, 'touchmove'),
+      dblclick: fire(pad, 'dblclick'),
+      touchAction: getComputedStyle(document.documentElement).touchAction + '/' + getComputedStyle(document.body).touchAction,
+    };
+  });
+  expect(prevented).toEqual({ gesturestart: true, gesturechange: true, touchmove: true, dblclick: true, touchAction: 'none/none' });
 });
 
 test('?debug shows the fps overlay and the race stays within 120 draw calls', async ({ page }) => {

@@ -399,6 +399,17 @@ function getPortraitRenderer(): WebGLRenderer {
   return portraitRenderer;
 }
 
+/**
+ * Free the portrait renderer's WebGL context once the portraits are cached (phones allow only a
+ * few live contexts). `renderPortrait` creates a new one lazily if it is needed again.
+ */
+export function disposePortraitRenderer(): void {
+  if (!portraitRenderer) return;
+  portraitRenderer.dispose();
+  portraitRenderer.forceContextLoss();
+  portraitRenderer = null;
+}
+
 export function addStudioLights(scene: Scene): void {
   scene.add(new HemisphereLight(0xfff4e0, 0x403850, 1.6));
   scene.add(new AmbientLight(0xffffff, 0.35));

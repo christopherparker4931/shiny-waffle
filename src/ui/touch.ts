@@ -194,7 +194,8 @@ export class Controls {
     this.state.special = held.has('special') || k.has('ShiftLeft') || k.has('ShiftRight');
   }
 
-  private releaseAll = (): void => {
+  /** Release every held pointer and key (pause, blur, hidden tab). */
+  releaseAll = (): void => {
     this.bound.clear();
     this.current.clear();
     this.keys.clear();

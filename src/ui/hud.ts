@@ -62,6 +62,8 @@ export class Hud {
   private timeEl = el('div', 'hud-time');
   private bannerEl = el('div', 'banner');
   private phraseEl = el('div', 'phrase');
+  private pauseBtn = el('button', 'pause-btn');
+  private overlay = el('div', 'overlay');
   private btns: Record<'left' | 'right' | 'brake' | 'drift' | 'special', HTMLDivElement>;
   private ringFg: SVGCircleElement;
   private last: Record<string, string> = {};
@@ -113,7 +115,17 @@ export class Hud {
     this.btns.special.append(svg);
     this.btns.special.dataset.testid = 'btn-special';
 
-    this.race.append(top, this.bannerEl, this.phraseEl, ...Object.values(this.btns));
+    this.pauseBtn.dataset.testid = 'pause';
+    this.pauseBtn.setAttribute('aria-label', 'Pause');
+    this.pauseBtn.append(el('span', 'pause-bar'), el('span', 'pause-bar'));
+    this.pauseBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.onPause?.();
+    });
+    this.overlay.dataset.testid = 'overlay';
+    this.overlay.hidden = true;
+
+    this.race.append(top, this.pauseBtn, this.bannerEl, this.phraseEl, ...Object.values(this.btns));
     this.race.hidden = true;
 
     const r = el('div', 'rotate-inner');
@@ -121,7 +133,68 @@ export class Hud {
     this.rotate.append(r);
     this.rotate.hidden = true;
     this.screen.hidden = true;
-    root.append(this.race, this.screen, this.rotate);
+    root.append(this.race, this.screen, this.overlay, this.rotate);
+  }
+
+  /** Called when the race pause button is tapped. */
+  onPause: (() => void) | null = null;
+
+  /**
+   * Full-screen overlay above the race (below the rotate screen):
+   * - 'tap': "Tap to resume" — a tap anywhere calls onResume.
+   * - 'menu': "Paused" with Resume and Quit to menu.
+   * - 'restoring': graphics were lost, waiting for the browser to restore them (no input).
+   * - 'reload': "Tap to reload" — a tap anywhere calls onReload.
+   */
+  showOverlay(kind: 'tap' | 'menu' | 'restoring' | 'reload', h: { onResume?: () => void; onQuit?: () => void; onReload?: () => void } = {}): void {
+    const o = this.freshOverlay();
+    o.className = `overlay overlay-${kind}`;
+    o.dataset.kind = kind;
+    const box = el('div', 'overlay-box');
+    if (kind === 'menu') {
+      box.append(el('div', 'overlay-title', 'Paused'));
+      const actions = el('div', 'actions');
+      const resume = el('button', 'cta', 'Resume');
+      resume.dataset.testid = 'resume';
+      resume.addEventListener('click', () => h.onResume?.());
+      const quit = el('button', 'cta ghost', 'Quit to menu');
+      quit.dataset.testid = 'quit';
+      quit.addEventListener('click', () => h.onQuit?.());
+      actions.append(resume, quit);
+      box.append(actions);
+    } else if (kind === 'restoring') {
+      box.append(el('div', 'overlay-title', 'Restoring graphics…'));
+    } else {
+      const tap = el('div', 'overlay-title', kind === 'tap' ? 'Tap to resume' : 'Tap to reload');
+      tap.dataset.testid = kind === 'tap' ? 'tap-resume' : 'tap-reload';
+      box.append(tap);
+      if (kind === 'reload') box.append(el('div', 'overlay-sub', 'The graphics could not be restored.'));
+      const cb = kind === 'tap' ? h.onResume : h.onReload;
+      o.addEventListener('click', (e) => {
+        e.preventDefault();
+        cb?.();
+      }, { once: true });
+    }
+    o.append(box);
+    o.hidden = false;
+  }
+
+  hideOverlay(): void {
+    this.freshOverlay();
+  }
+
+  /** Swap in a new, empty, hidden overlay element (drops any listeners of the old one). */
+  private freshOverlay(): HTMLDivElement {
+    const fresh = el('div', 'overlay');
+    fresh.dataset.testid = 'overlay';
+    fresh.hidden = true;
+    this.overlay.replaceWith(fresh);
+    this.overlay = fresh;
+    return fresh;
+  }
+
+  get overlayKind(): string | null {
+    return this.overlay.hidden ? null : this.overlay.dataset.kind ?? null;
   }
 
   setRotate(visible: boolean): void {
@@ -197,7 +270,7 @@ export class Hud {
     this.screen.replaceChildren();
     this.screen.className = 'screen title';
     const logo = el('h1', 'logo', 'SHINY-WAFFLE');
-    const sub = el('div', 'logo-sub', 'Lava Temple · first slice');
+    const sub = el('div', 'logo-sub', 'Lava Temple');
     const tap = el('button', 'cta pulse', 'Tap to start');
     tap.dataset.testid = 'title-start';
     // The tap target is a fresh element, not the persistent `.screen`: a listener added to an
