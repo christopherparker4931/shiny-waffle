@@ -142,38 +142,20 @@ describe('drifting on Lava Temple', () => {
     return { ...newKart(pos, Math.atan2(c.tangent.x, c.tangent.z)), speed: maxSpeed };
   }
 
-  /** Drift with a simple P-controller on lateral error + heading error, for `secs`. */
-  function driftThrough(k: KartState, secs: number): { k: KartState; onRoad: boolean; wall: boolean } {
-    let onRoad = true, wall = false;
-    for (let i = 0; i < Math.round(secs / DT); i++) {
-      const p = lava.project(k.pos);
-      const c = lava.sample(p.s + 8);
-      const want = Math.atan2(c.tangent.x, c.tangent.z);
-      let he = want - k.heading;
-      he = Math.atan2(Math.sin(he), Math.cos(he));
-      const steer = Math.max(-1, Math.min(1, he * 2 + p.lateral * 0.1));
-      // While drifting the steer input maps to a yaw factor 0.6 + 0.4*(steer*dir); invert it
-      // so the controller's desired yaw `steer` is achieved. Start the drift in the curve's direction.
-      let input = steer;
-      if (k.drifting) {
-        const f = Math.max(0.2, Math.min(1, steer * k.driftDir));
-        input = k.driftDir * ((f - 0.6) / 0.4);
-      } else if (Math.abs(steer) < 0.3) input = 0.3 * Math.sign(steer || 1);
-      const inp = { steer: input, brake: false, drift: true, special: false };
-      k = stepKart(k, inp, stats, lava, DT);
-      const surf = lava.surfaceAt(k.pos);
-      if (surf === 'wall') wall = true;
-      if (surf !== 'road') onRoad = false;
+  it('a fixed mild counter-steer drift holds the s~780 sweeper (road only), then boosts', () => {
+    // Open-loop: no controller. Start the left drift with steer -0.3, then hold counter-steer +0.75
+    // for 1.4 s. Only the 0.2..1.0 yaw-factor mapping is wide enough for the ~0.45-0.6 rad/s sweeper.
+    let k = kartAt(780);
+    let allRoad = true;
+    for (let i = 0; i < 84; i++) {
+      const steer = i === 0 ? -0.3 : 0.75;
+      k = stepKart(k, { steer, brake: false, drift: true, special: false }, stats, lava, DT);
+      if (lava.surfaceAt(k.pos) !== 'road') allRoad = false;
     }
-    return { k, onRoad, wall };
-  }
-
-  it('can drive a >=1.3 s drift through the s~780 sweeper without hitting a wall, then boost', () => {
-    const r = driftThrough(kartAt(780), 1.4);
-    expect(r.k.drifting).toBe(true);
-    expect(r.wall).toBe(false);
-    expect(r.onRoad).toBe(true);
-    const rel = stepKart(r.k, { steer: 0, brake: false, drift: false, special: false }, stats, lava, 0);
+    expect(k.drifting).toBe(true);
+    expect(k.driftDir).toBe(-1);
+    expect(allRoad).toBe(true);
+    const rel = stepKart(k, { steer: 0, brake: false, drift: false, special: false }, stats, lava, 0);
     expect(rel.boostTime).toBe(0.9);
   });
 
