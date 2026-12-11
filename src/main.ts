@@ -278,7 +278,7 @@ showTitle();
 // Debug-only test hooks (absent without ?debug).
 if (DEBUG) {
   const w = window as unknown as { __game: () => unknown; __finishPlayer: () => void };
-  w.__game = () => ({ mode, phase: race?.phase ?? null, time: race?.time ?? 0, paused, pixelRatio });
+  w.__game = () => ({ mode, phase: race?.phase ?? null, time: race?.time ?? 0, paused, pixelRatio, input: { ...(controls?.state ?? IDLE) } });
   /** Marks the player as finished now (one lap at the current time), so results come up in 3 s. */
   w.__finishPlayer = () => {
     if (!race || race.phase !== 'racing') return;
