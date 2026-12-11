@@ -1,6 +1,6 @@
 import { CircleGeometry, Color, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { CHARACTERS } from '../game/characters';
-import { addStudioLights, buildRacerModel, countTriangles, renderPortrait } from './models';
+import { addStudioLights, buildRacerModel, countTriangles, getSpinner, renderPortrait } from './models';
 
 const SPACING = 3.0;
 const stage = document.getElementById('stage')!;
@@ -78,7 +78,7 @@ renderer.setAnimationLoop((now) => {
   last = now;
   for (const m of turntables) {
     m.rotation.y += dt * 0.5;
-    const spin = m.userData.spin as Group | undefined;
+    const spin = getSpinner(m);
     if (spin) spin.rotation.y += dt * 3;
   }
   renderer.render(scene, camera);

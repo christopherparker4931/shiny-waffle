@@ -11,6 +11,7 @@ import {
   HemisphereLight,
   IcosahedronGeometry,
   Material,
+  Matrix4,
   Mesh,
   MeshLambertMaterial,
   Object3D,
@@ -21,6 +22,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Character } from '../game/characters';
 
 // Model space: forward = +z, up = +y, wheels touch y = 0.
@@ -61,6 +63,17 @@ function mat(hex: string, glow = false): MeshLambertMaterial {
 }
 
 type V3 = [number, number, number];
+
+const HEAD_ANCHOR = 'headAnchor';
+const SPINNER = 'spinner';
+
+/** Named marker at the front of the face (+z side of the head). */
+function headAnchor(g: Group, x: number, y: number, z: number): void {
+  const a = new Object3D();
+  a.name = HEAD_ANCHOR;
+  a.position.set(x, y, z);
+  g.add(a);
+}
 
 function part(
   parent: Object3D,
@@ -141,7 +154,7 @@ function buildEmberVale(c: Character): Group {
   part(hammer, BOX, charcoal, [0.31, 0.74, 0], [0.08, 0.38, 0.38]);
   part(hammer, BOX, charcoal, [-0.31, 0.74, 0], [0.08, 0.38, 0.38]);
 
-  g.userData.head = new Vector3(0, 1.55, -0.14);
+  headAnchor(g, 0, 1.55, 0.13);
   return g;
 }
 
@@ -194,7 +207,7 @@ function buildTidecaller(c: Character): Group {
   part(conch, CYL6, coral, [0, 0.32, 0], [0.3, 0.05, 0.3], [0.1, 0, -0.12]);
   part(conch, CONE, coral, [0, 0.54, 0], [0.12, 0.16, 0.12]);
 
-  g.userData.head = new Vector3(0, 1.55, -0.04);
+  headAnchor(g, 0, 1.55, 0.2);
   return g;
 }
 
@@ -251,15 +264,15 @@ function buildIronMantis(c: Character): Group {
 
   // Clockwork wind-up key on the abdomen (spins on the turntable).
   const key = new Group();
+  key.name = SPINNER;
   key.position.set(0, 1.1, -0.5);
   g.add(key);
   part(key, CYL6, copper, [0, -0.06, 0], [0.07, 0.16, 0.07]);
   part(key, CYL6, copper, [0, 0.1, 0], [0.12, 0.08, 0.12]);
   part(key, BOX, copper, [0.17, 0.14, 0], [0.2, 0.2, 0.04], [0, 0, Math.PI / 4]);
   part(key, BOX, copper, [-0.17, 0.14, 0], [0.2, 0.2, 0.04], [0, 0, Math.PI / 4]);
-  g.userData.spin = key;
 
-  g.userData.head = new Vector3(0, 1.34, 0.42);
+  headAnchor(g, 0, 1.34, 0.6);
   return g;
 }
 
@@ -269,13 +282,91 @@ const BUILDERS: Record<string, (c: Character) => Group> = {
   ironMantis: buildIronMantis,
 };
 
+/**
+ * Merge every mesh under `root` (not descending into `skip`) into one mesh per
+ * material. Geometry is baked into `root`'s local space.
+ */
+function mergeByMaterial(root: Object3D, skip: Object3D | null): Mesh[] {
+  root.updateMatrixWorld(true);
+  const toLocal = new Matrix4().copy(root.matrixWorld).invert();
+  const byMat = new Map<Material, BufferGeometry[]>();
+  const visit = (o: Object3D): void => {
+    if (o === skip) return;
+    if (o instanceof Mesh) {
+      let geo = (o.geometry as BufferGeometry).clone();
+      if (geo.index) geo = geo.toNonIndexed();
+      for (const name of Object.keys(geo.attributes)) {
+        if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name);
+      }
+      geo.applyMatrix4(new Matrix4().multiplyMatrices(toLocal, o.matrixWorld));
+      const m = o.material as Material;
+      const list = byMat.get(m) ?? [];
+      list.push(geo);
+      byMat.set(m, list);
+    }
+    for (const child of o.children) visit(child);
+  };
+  for (const child of root.children) visit(child);
+  const out: Mesh[] = [];
+  for (const [m, geos] of byMat) {
+    const merged = mergeGeometries(geos, false);
+    if (!merged) throw new Error('mergeGeometries failed');
+    for (const geo of geos) geo.dispose();
+    out.push(new Mesh(merged, m));
+  }
+  return out;
+}
+
+/** Turn a builder's many-part group into a few merged meshes + named anchors. */
+function compile(raw: Group): Group {
+  const spinnerRaw = raw.getObjectByName(SPINNER) ?? null;
+  const out = new Group();
+  out.add(...mergeByMaterial(raw, spinnerRaw));
+  if (spinnerRaw) {
+    const spinner = new Group();
+    spinner.name = SPINNER;
+    spinner.position.copy(spinnerRaw.position);
+    spinner.quaternion.copy(spinnerRaw.quaternion);
+    spinner.scale.copy(spinnerRaw.scale);
+    spinner.add(...mergeByMaterial(spinnerRaw, null));
+    out.add(spinner);
+  }
+  const head = raw.getObjectByName(HEAD_ANCHOR);
+  if (head) {
+    const anchor = new Object3D();
+    anchor.name = HEAD_ANCHOR;
+    anchor.position.copy(head.position);
+    out.add(anchor);
+  }
+  return out;
+}
+
+// Merged templates, built once per character; models are clones sharing geometry.
+const templates = new Map<string, Group>();
+
 /** Kart + driver built from primitives. Forward = +z, sits on y = 0. */
 export function buildRacerModel(c: Character): Group {
-  const builder = BUILDERS[c.id];
-  if (!builder) throw new Error(`No model for character ${c.id}`);
-  const g = builder(c);
+  let template = templates.get(c.id);
+  if (!template) {
+    const builder = BUILDERS[c.id];
+    if (!builder) throw new Error(`No model for character ${c.id}`);
+    template = compile(builder(c));
+    templates.set(c.id, template);
+  }
+  const g = template.clone();
   g.name = c.id;
   return g;
+}
+
+/** Front of the face (head anchor) in the model's local space; faces +z. */
+export function getHeadAnchor(model: Object3D): Vector3 {
+  const anchor = model.getObjectByName(HEAD_ANCHOR);
+  return anchor ? anchor.position.clone() : new Vector3(0, 1.5, 0);
+}
+
+/** Child that should spin on the turntable (e.g. a wind-up key), if any. */
+export function getSpinner(model: Object3D): Object3D | undefined {
+  return model.getObjectByName(SPINNER);
 }
 
 export function countTriangles(obj: Object3D): number {
@@ -328,8 +419,9 @@ export function renderPortrait(c: Character, size: number): HTMLCanvasElement {
   addStudioLights(scene);
   const model = buildRacerModel(c);
   scene.add(model);
-  const head = (model.userData.head as Vector3).clone();
-  const target = head.clone().add(new Vector3(0, -0.08, 0));
+  const head = getHeadAnchor(model);
+  // Aim at the centre of the head, a little behind the face point.
+  const target = head.clone().add(new Vector3(0, -0.08, -0.22));
   const camera = new PerspectiveCamera(32, 1, 0.1, 50);
   camera.position.copy(target).add(new Vector3(0.9, 0.25, 2.0));
   camera.lookAt(target);
