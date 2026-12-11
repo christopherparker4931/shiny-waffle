@@ -51,6 +51,9 @@ export class Controls {
     el.addEventListener('pointermove', this.onMove);
     el.addEventListener('pointerup', this.onUp);
     el.addEventListener('pointercancel', this.onUp);
+    el.addEventListener('lostpointercapture', this.onUp);
+    window.addEventListener('blur', this.releaseAll);
+    document.addEventListener('visibilitychange', this.onVisibility);
     window.addEventListener('keydown', this.onKeyDown);
     window.addEventListener('keyup', this.onKeyUp);
     this.layout(this.lay);
@@ -89,6 +92,9 @@ export class Controls {
     el.removeEventListener('pointermove', this.onMove);
     el.removeEventListener('pointerup', this.onUp);
     el.removeEventListener('pointercancel', this.onUp);
+    el.removeEventListener('lostpointercapture', this.onUp);
+    window.removeEventListener('blur', this.releaseAll);
+    document.removeEventListener('visibilitychange', this.onVisibility);
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     this.origin.clear();
@@ -107,6 +113,16 @@ export class Controls {
     this.state.drift = held.has('drift') || k.has('Space');
     this.state.special = held.has('special') || k.has('ShiftLeft') || k.has('ShiftRight');
   }
+
+  private releaseAll = (): void => {
+    this.origin.clear();
+    this.current.clear();
+    this.keys.clear();
+    this.recompute();
+  };
+  private onVisibility = (): void => {
+    if (document.visibilityState === 'hidden') this.releaseAll();
+  };
 
   private onDown = (e: PointerEvent): void => {
     e.preventDefault();

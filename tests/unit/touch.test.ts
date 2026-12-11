@@ -165,3 +165,50 @@ describe('Controls DOM events', () => {
     expect(d2.defaultPrevented).toBe(false);
   });
 });
+
+describe('Controls focus and capture loss', () => {
+  const mk = () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const ctl = new Controls(el);
+    ctl.layout(L);
+    return { el, ctl, r: buttonRects(L) };
+  };
+  const ev = (type: string, id: number) => {
+    const e = new Event(type, { cancelable: true, bubbles: true }) as any;
+    e.pointerId = id;
+    return e;
+  };
+
+  it('window blur clears held keys and held pointer zones', () => {
+    const { ctl, r } = mk();
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowLeft' }));
+    ctl.pointerDown(1, c(r.drift).x, c(r.drift).y);
+    expect(ctl.state.steer).toBe(-1);
+    expect(ctl.state.drift).toBe(true);
+    window.dispatchEvent(new Event('blur'));
+    expect(ctl.state.steer).toBe(0);
+    expect(ctl.state.drift).toBe(false);
+    ctl.dispose();
+  });
+
+  it('lostpointercapture releases only that pointer', () => {
+    const { el, ctl, r } = mk();
+    ctl.pointerDown(1, c(r.left).x, c(r.left).y);
+    ctl.pointerDown(2, c(r.drift).x, c(r.drift).y);
+    el.dispatchEvent(ev('lostpointercapture', 1));
+    expect(ctl.state.steer).toBe(0);
+    expect(ctl.state.drift).toBe(true);
+    ctl.dispose();
+  });
+
+  it('dispose removes blur and lostpointercapture listeners', () => {
+    const { el, ctl, r } = mk();
+    ctl.dispose();
+    ctl.pointerDown(1, c(r.drift).x, c(r.drift).y);
+    window.dispatchEvent(new Event('blur'));
+    expect(ctl.state.drift).toBe(true);
+    el.dispatchEvent(ev('lostpointercapture', 1));
+    expect(ctl.state.drift).toBe(true);
+  });
+});
