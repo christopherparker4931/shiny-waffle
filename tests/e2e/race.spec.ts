@@ -120,7 +120,10 @@ test('30 s of keyboard driving logs no console errors', async ({ page }) => {
 
 async function toResults(page: Page): Promise<void> {
   await toRace(page, '?debug');
-  await page.waitForFunction(() => (window as unknown as { __game: () => { phase: string } }).__game().phase === 'racing', null, { timeout: 20_000 });
+  await page.waitForFunction(() => {
+    const g = (window as unknown as { __game: () => { phase: string; time: number } }).__game();
+    return g.phase === 'racing' && g.time > 0.5;
+  }, null, { timeout: 20_000 });
   await page.evaluate(() => (window as unknown as { __finishPlayer: () => void }).__finishPlayer());
   await expect(page.getByTestId('results')).toBeVisible({ timeout: 15_000 });
 }
@@ -160,4 +163,28 @@ test('without ?debug the test hooks are absent', async ({ page }) => {
   await expect(page.getByTestId('title-start')).toBeVisible();
   expect(await page.evaluate(() => typeof (window as unknown as { __game?: unknown }).__game)).toBe('undefined');
   expect(await page.evaluate(() => typeof (window as unknown as { __finishPlayer?: unknown }).__finishPlayer)).toBe('undefined');
+});
+
+test('results Share: copies the text and shows a toast; best ever is shown', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => undefined }, configurable: true });
+  });
+  await toResults(page);
+  await expect(page.getByTestId('best-ever')).toHaveText(/Best ever: \d+:\d\d\.\d\d — New best!/);
+  await page.getByTestId('share').click();
+  await expect(page.getByTestId('toast')).toHaveText('Copied!');
+  expect(errors).toEqual([]);
+});
+
+test('results Share: shows the text in a box when nothing can share or copy', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+  });
+  await toResults(page);
+  await page.getByTestId('share').click();
+  await expect(page.getByTestId('share-text')).toBeVisible();
+  await expect(page.getByTestId('share-text')).toHaveValue(/on Lava Temple!/);
 });

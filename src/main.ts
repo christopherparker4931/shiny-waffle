@@ -2,6 +2,7 @@ import { WebGLRenderer } from 'three';
 import { makeAI } from './game/ai';
 import { CHARACTERS } from './game/characters';
 import { makeLoop } from './game/loop';
+import { loadBest, safeStorage, saveBestIfFaster, share, shareText } from './game/share';
 import { newRace, positions, stepRace, type Controller, type RaceState } from './game/race';
 import { buildTrack } from './game/track';
 import { lavaTemple } from './game/tracks/lavaTemple';
@@ -260,7 +261,16 @@ function showResults(): void {
   const char = playerChar;
   endRace();
   mode = 'results';
-  hud.showResults({ rows, bestLap, onRetry: () => startRace(char), onMenu: showTitle });
+  const opts: Parameters<Hud['showResults']>[0] = { rows, bestLap, onRetry: () => startRace(char), onMenu: showTitle };
+  if (bestLap !== null) {
+    const store = safeStorage();
+    opts.newBest = saveBestIfFaster(store, lavaTemple.name, bestLap);
+    opts.bestEver = loadBest(store, lavaTemple.name);
+    const text = shareText(lavaTemple.name, bestLap);
+    opts.shareText = text;
+    opts.onShare = () => share(text);
+  }
+  hud.showResults(opts);
 }
 
 showTitle();

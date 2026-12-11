@@ -38,8 +38,12 @@ export interface ResultsOptions {
   bestLap: number | null;
   onRetry(): void;
   onMenu(): void;
-  /** Slot for Task 10's Share button: when given, a Share button is rendered in the results actions. */
-  onShare?: () => void;
+  /** Stored all-time best for this track (after this race), and whether this race set it. */
+  bestEver?: number | null;
+  newBest?: boolean;
+  /** When given, a Share button is rendered; the hud shows the outcome as a toast (or the text in a box). */
+  onShare?: () => Promise<'shared' | 'copied' | 'shown' | 'cancelled'>;
+  shareText?: string;
 }
 
 const RING_R = 30;
@@ -284,13 +288,38 @@ export class Hud {
     });
     const best = el('div', 'best', `Your best lap: ${o.bestLap === null ? '—' : formatTime(o.bestLap)}`);
     best.dataset.testid = 'best-lap';
+    const bestEver = o.bestEver != null ? el('div', 'best', `Best ever: ${formatTime(o.bestEver)}${o.newBest ? ' — New best!' : ''}`) : null;
+    if (bestEver) bestEver.dataset.testid = 'best-ever';
+    const toast = el('div', 'toast');
+    toast.dataset.testid = 'toast';
+    toast.hidden = true;
+    const textBox = el('textarea', 'share-text');
+    textBox.dataset.testid = 'share-text';
+    textBox.readOnly = true;
+    textBox.hidden = true;
+    let toastTimer = 0;
     const actions = el('div', 'actions');
     const shareSlot = el('span', 'share-slot');
     shareSlot.dataset.slot = 'share';
     if (o.onShare) {
       const share = el('button', 'cta', 'Share');
       share.dataset.testid = 'share';
-      share.addEventListener('click', o.onShare);
+      share.addEventListener('click', () => {
+        void o.onShare!().then((r) => {
+          if (r === 'cancelled') return;
+          if (r === 'shown') {
+            textBox.value = o.shareText ?? '';
+            textBox.hidden = false;
+            textBox.focus();
+            textBox.select();
+            return;
+          }
+          toast.textContent = r === 'shared' ? 'Shared!' : 'Copied!';
+          toast.hidden = false;
+          clearTimeout(toastTimer);
+          toastTimer = window.setTimeout(() => (toast.hidden = true), 2500);
+        });
+      });
       shareSlot.append(share);
     }
     const retry = el('button', 'cta', 'Retry');
@@ -300,7 +329,9 @@ export class Hud {
     menu.dataset.testid = 'menu';
     menu.addEventListener('click', o.onMenu);
     actions.append(shareSlot, retry, menu);
-    box.append(list, best, actions);
+    box.append(list, best);
+    if (bestEver) box.append(bestEver);
+    box.append(actions, toast, textBox);
     this.screen.append(box);
     this.screen.hidden = false;
   }
