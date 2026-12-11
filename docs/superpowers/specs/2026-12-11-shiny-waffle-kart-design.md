@@ -1,7 +1,7 @@
 # Shiny-waffle — Design
 
 Date: 2026-12-11
-Status: draft, waiting for owner approval
+Status: draft, waiting for owner approval (open questions answered)
 
 ## 1. Intent
 
@@ -75,6 +75,8 @@ silhouettes, colour, portraits and catchphrases.
 - Phone browser is the main target; landscape; touch controls first.
 - Single player vs. computer racers; shareable best-lap text.
 - 3D low-poly with Three.js.
+- Version 1 is hosted on GitHub Pages.
+- The owner tests on their iPhone at set points.
 
 ## 8. Design (calls by Claude, owner may change)
 
@@ -157,9 +159,22 @@ from low-poly primitives (portraits rendered from the 3D models). An early
 3. Remaining 3 characters, Tidal Docks, menus, settings, sharing.
 4. Stretch goals.
 
-### 8.11 Hosting (OPEN — owner to decide)
-Static build. GitHub Pages is the simplest choice for a public repository.
-Deployment is not part of version 1 unless the owner asks.
+### 8.11 Hosting (owner decided: GitHub Pages in version 1)
+- Public link: `https://christopherparker4931.github.io/shiny-waffle/`.
+- A GitHub Actions workflow builds the game and deploys it to GitHub Pages on
+  each push to `main`. Vite `base` is set to `/shiny-waffle/`.
+- GitHub Pages must be turned on with the source "GitHub Actions" (by API from
+  the session if allowed, otherwise the owner does it in repository Settings → Pages).
+- The share text includes this link.
+
+### 8.12 Real-phone testing (owner decided: yes, on the owner's iPhone)
+- An on-screen debug overlay (fps, frame time, draw calls) is shown with `?debug`
+  in the URL.
+- The owner tests from the GitHub Pages link at these set points, about 5 minutes
+  each: (1) look-development of 2 characters, (2) the first slice (one full race),
+  (3) the full version 1.
+- At each point the owner reports: does it run smoothly, do the controls feel
+  good, what feels wrong. Tuning follows that feedback.
 
 ## 9. Cloud environment for this repository
 
