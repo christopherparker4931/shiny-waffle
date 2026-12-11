@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Shiny Waffle - character look-dev</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #14141c; color: #f2efe8; font-family: system-ui, -apple-system, sans-serif; }
+      body { display: flex; flex-direction: column; box-sizing: border-box;
+        padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+      #stage { flex: 1 1 auto; min-height: 150px; position: relative; }
+      #stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      #cards { flex: 0 0 auto; display: flex; justify-content: space-around; gap: 8px; padding: 4px 8px 8px; }
+      .card { flex: 1 1 0; display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .card img { width: 88px; height: 88px; border-radius: 12px; flex: 0 0 auto; border: 2px solid #ffffff22; }
+      .card h2 { margin: 0; font-size: 18px; line-height: 1.1; }
+      .card .quote { margin: 2px 0; font-size: 13px; font-style: italic; opacity: 0.85; }
+      .card .tri { margin: 0; font-size: 11px; font-family: ui-monospace, monospace; opacity: 0.6; }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="cards"></div>
+    <script type="module" src="/src/render/lookdev.ts"></script>
+  </body>
+</html>
