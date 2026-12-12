@@ -1,5 +1,6 @@
 import { CircleGeometry, Color, Group, Mesh, MeshLambertMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { CHARACTERS } from '../game/characters';
+import { readableOn } from '../ui/color';
 import { addStudioLights, buildRacerModel, countTriangles, getSpinner, renderPortrait } from './models';
 
 const SPACING = 3.0;
@@ -42,7 +43,7 @@ CHARACTERS.forEach((c, i) => {
   const text = document.createElement('div');
   const h = document.createElement('h2');
   h.textContent = c.name;
-  h.style.color = c.colors.primary;
+  h.style.color = readableOn(c.colors.primary);
   const quote = document.createElement('p');
   quote.className = 'quote';
   quote.textContent = `"${c.catchphrase}"`;

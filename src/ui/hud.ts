@@ -1,4 +1,5 @@
 import { formatLap } from '../game/share';
+import { readableOn } from './color';
 import type { Character } from '../game/characters';
 import type { InputState } from '../game/types';
 import { buttonRects, type ControlLayout } from './touch';
@@ -306,7 +307,7 @@ export class Hud {
       img.alt = `${c.name} portrait`;
       const info = el('div', 'char-info');
       const name = el('div', 'char-name', c.name);
-      name.style.color = c.colors.primary;
+      name.style.color = readableOn(c.colors.primary, '#1b0f1f');
       const stats = el('div', 'stats');
       for (const [label, v] of [
         ['SPD', c.stats.speed],
