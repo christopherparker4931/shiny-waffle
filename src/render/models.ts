@@ -264,19 +264,19 @@ function buildTidecaller(c: Character): Group {
 // ---------------- Iron Mantis: clockwork ninja ----------------
 function buildIronMantis(c: Character): Group {
   const g = new Group();
-  const ivory = mat(c.colors.primary);
-  const red = mat(c.colors.secondary);
+  const plum = mat(c.colors.primary);
+  const gold = mat(c.colors.secondary);
   const steel = mat('#8f9aa6');
   const skin = mat('#c68c5a');
   const dark = mat('#2a2421');
 
   wheels(g, dark, steel, 0.22, 0.55, 0.52, 0.48);
 
-  // Low chassis rail and a red segmented pod at the back.
+  // Low chassis rail and a plum segmented pod with gold bands at the back.
   part(g, BOX, dark, [0, 0.36, 0], [0.4, 0.12, 1.3]);
-  part(g, BALL, red, [0, 0.62, -0.5], [0.66, 0.44, 0.8]);
+  part(g, BALL, gold, [0, 0.62, -0.5], [0.66, 0.44, 0.8]);
   for (const z of [-0.3, -0.5, -0.7]) {
-    part(g, CYL, ivory, [0, 0.62, z], [0.6 - Math.abs(z + 0.5) * 0.6, 0.05, 0.42 - Math.abs(z + 0.5) * 0.5], [Math.PI / 2, 0, 0]);
+    part(g, CYL, plum, [0, 0.62, z], [0.6 - Math.abs(z + 0.5) * 0.6, 0.05, 0.42 - Math.abs(z + 0.5) * 0.5], [Math.PI / 2, 0, 0]);
   }
 
   // Six spiky legs, three per side, knees high, feet out to the wheels.
@@ -292,42 +292,43 @@ function buildIronMantis(c: Character): Group {
     }
   }
 
-  // Driver: ivory jacket, red sash across the chest and at the waist.
-  part(g, BOX, ivory, [0, 0.98, 0.0], [0.5, 0.5, 0.32]);
-  part(g, BOX, red, [0, 1.0, 0.0], [0.6, 0.1, 0.35], [0, 0, 0.75]);
-  part(g, BOX, red, [-0.22, 0.8, 0.17], [0.12, 0.12, 0.04], [0, 0, 0.75]);
-  part(g, BOX, red, [-0.25, 0.68, 0.17], [0.07, 0.2, 0.03], [0, 0, -0.25]);
-  part(g, CYL, ivory, [0, 1.26, -0.02], [0.4, 0.08, 0.36]);
+  // Driver: plum jacket with a gold hem, gold sash across the chest, high collar with gold trim.
+  part(g, BOX, plum, [0, 0.98, 0.0], [0.5, 0.5, 0.32]);
+  part(g, BOX, gold, [0, 0.75, 0.0], [0.52, 0.05, 0.34]);
+  part(g, BOX, gold, [0, 1.0, 0.0], [0.6, 0.1, 0.35], [0, 0, 0.75]);
+  part(g, BOX, gold, [-0.22, 0.8, 0.17], [0.12, 0.12, 0.04], [0, 0, 0.75]);
+  part(g, BOX, gold, [-0.25, 0.68, 0.17], [0.07, 0.2, 0.03], [0, 0, -0.25]);
+  part(g, CYL, plum, [0, 1.26, -0.02], [0.4, 0.1, 0.36]);
+  part(g, CYL, gold, [0, 1.32, -0.02], [0.42, 0.03, 0.38]);
 
   // Big steel clockwork gauntlets raised in a mantis-claw stance.
   for (const s of [1, -1]) {
-    part(g, BOX, ivory, [s * 0.32, 1.1, 0.08], [0.15, 0.15, 0.36], [0.5, 0, 0]);
+    part(g, BOX, plum, [s * 0.32, 1.1, 0.08], [0.15, 0.15, 0.36], [0.5, 0, 0]);
     part(g, BOX, steel, [s * 0.36, 1.12, 0.36], [0.22, 0.36, 0.22], [-0.35, 0, 0]);
-    part(g, CYL6, red, [s * 0.36, 1.02, 0.32], [0.25, 0.05, 0.25], [-0.35, 0, 0]);
+    part(g, CYL6, gold, [s * 0.36, 1.02, 0.32], [0.25, 0.05, 0.25], [-0.35, 0, 0]);
     part(g, BOX, steel, [s * 0.36, 1.3, 0.5], [0.2, 0.12, 0.2], [0.5, 0, 0]);
     for (const dx of [-0.06, 0.06]) {
       part(g, CONE4, steel, [s * 0.36 + dx, 1.22, 0.62], [0.06, 0.24, 0.06], [2.2, 0, 0]);
     }
   }
 
-  // Big head: focused brows, dark hair with a long braid, red headband with a steel mantis badge.
+  // Big head: steel half-mask visor over the eyes (mantis badge on it); mouth and lower face visible.
   const hx = 0, hy = 1.56, hz = 0.0;
   const front = head(g, skin, dark, hx, hy, hz, 0.08);
-  for (const s of [1, -1]) {
-    part(g, BOX, dark, [s * 0.1, hy + 0.11, front + 0.005], [0.12, 0.035, 0.03], [0, 0, s * 0.32]);
-  }
   part(g, BOX, dark, [0, hy - 0.11, front + 0.005], [0.1, 0.03, 0.03]);
   part(g, BALL, dark, [0, hy + 0.1, hz - 0.1], [0.66, 0.5, 0.6]);
-  part(g, CYL, red, [0, hy + 0.17, hz - 0.02], [0.64, 0.07, 0.58]);
-  part(g, CONE4, steel, [0, hy + 0.17, front + 0.02], [0.14, 0.12, 0.04], [0, 0, Math.PI]);
+  part(g, BOX, steel, [0, hy + 0.05, front + 0.02], [0.46, 0.16, 0.07]);
   for (const s of [1, -1]) {
-    part(g, BOX, red, [s * 0.07, hy + 0.08, hz - 0.36], [0.06, 0.26, 0.03], [0.5, 0, s * 0.35]);
+    part(g, BOX, steel, [s * 0.26, hy + 0.05, hz + 0.12], [0.07, 0.14, 0.3], [0, s * 0.35, 0]);
   }
+  part(g, BOX, dark, [0, hy + 0.04, front + 0.058], [0.34, 0.03, 0.01]);
+  part(g, GEM, gold, [0, hy + 0.15, front + 0.04], [0.1, 0.1, 0.05]);
+  part(g, CONE4, steel, [0, hy + 0.15, front + 0.07], [0.11, 0.1, 0.03], [0, 0, Math.PI]);
   // Long braid falls from behind her ear over the shoulder onto the jacket front.
   for (let i = 0; i < 4; i++) {
     part(g, GEM, dark, [-0.27 + i * 0.015, hy - 0.14 - i * 0.14, hz - 0.08 + i * 0.09], [0.13, 0.17, 0.13]);
   }
-  part(g, CYL6, red, [-0.21, hy - 0.7, hz + 0.24], [0.1, 0.06, 0.1]);
+  part(g, CYL6, gold, [-0.21, hy - 0.7, hz + 0.24], [0.1, 0.06, 0.1]);
 
   // Wind-up gear pack on her back: a steel housing with a gear that spins (axis along z).
   part(g, BOX, steel, [0.06, 1.0, -0.24], [0.34, 0.38, 0.14]);
@@ -341,8 +342,8 @@ function buildIronMantis(c: Character): Group {
     const a = (i / 6) * Math.PI * 2;
     part(gear, BOX, steel, [Math.cos(a) * 0.21, 0, Math.sin(a) * 0.21], [0.08, 0.05, 0.08], [0, -a, 0]);
   }
-  part(gear, CYL6, red, [0, 0.04, 0], [0.12, 0.06, 0.12]);
-  part(gear, BOX, red, [0, 0.07, 0], [0.3, 0.03, 0.05]);
+  part(gear, CYL6, gold, [0, 0.04, 0], [0.12, 0.06, 0.12]);
+  part(gear, BOX, gold, [0, 0.07, 0], [0.3, 0.03, 0.05]);
 
   headAnchor(g, hx, hy, front);
   return g;

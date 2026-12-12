@@ -11,7 +11,7 @@ import {
 } from '../../src/render/models';
 
 // Triangle counts of the ninja-cast models (before merging).
-const EXPECTED_TRIANGLES: Record<string, number> = { emberVale: 1192, tidecaller: 1088, ironMantis: 1388 };
+const EXPECTED_TRIANGLES: Record<string, number> = { emberVale: 1192, tidecaller: 1088, ironMantis: 1420 };
 
 function countMeshes(o: Object3D): number {
   let n = 0;
@@ -23,7 +23,7 @@ function countMeshes(o: Object3D): number {
 const NINJA_PALETTE: Record<string, { primary: string; secondary: string }> = {
   emberVale: { primary: '#d9622b', secondary: '#2e2e36' },
   tidecaller: { primary: '#1f8f8a', secondary: '#ff7a6b' },
-  ironMantis: { primary: '#efe6d2', secondary: '#c8243b' },
+  ironMantis: { primary: '#6b2d5c', secondary: '#d4a83a' },
 };
 
 describe('ninja cast palette', () => {

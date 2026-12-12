@@ -30,7 +30,7 @@ export const CHARACTERS: Character[] = [
     id: 'ironMantis',
     name: 'Iron Mantis',
     catchphrase: 'Gears never tire.',
-    colors: { primary: '#efe6d2', secondary: '#c8243b' },
+    colors: { primary: '#6b2d5c', secondary: '#d4a83a' },
     stats: { speed: 3, accel: 2, grip: 3, weight: 5 },
     special: 'ram',
   },
