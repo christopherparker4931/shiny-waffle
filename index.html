@@ -90,6 +90,12 @@
       .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.15); overflow: hidden; }
       .fill { height: 100%; background: var(--primary); }
       .quote { font-style: italic; font-size: 12px; opacity: .85; }
+      .select-bottom { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+      .tilt-wrap { display: flex; flex-direction: column; align-items: center; gap: 2px; max-width: 260px; }
+      .tilt-toggle { font: 800 14px system-ui, sans-serif; color: #fff4e6; background: rgba(255,244,230,.12); border: 2px solid rgba(255,244,230,.45);
+        border-radius: 999px; padding: 8px 16px; min-height: 44px; cursor: pointer; }
+      .tilt-toggle.on { background: #1f8f8a; border-color: #7fe0d9; }
+      .tilt-msg { font-size: 11px; opacity: .85; text-align: center; min-height: 13px; }
       .screen.results { background: rgba(20, 6, 14, .78); }
       .results-box { width: min(480px, 100%); display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
       .results-title { margin: 0; text-align: center; font-style: italic; font-size: 24px; color: #ffd23a; }

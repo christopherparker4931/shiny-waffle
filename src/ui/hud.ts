@@ -44,6 +44,43 @@ export interface ResultsOptions {
   shareText?: string;
 }
 
+/** The tilt steering switch on the select screen. */
+export interface TiltToggle {
+  on: boolean;
+  /** Called from the tap. Resolves with the new state, plus a message when the switch could not turn on. */
+  onChange: (want: boolean) => Promise<{ on: boolean; message?: string }>;
+}
+
+function tiltSwitch(t: TiltToggle): HTMLElement {
+  const wrap = el('div', 'tilt-wrap');
+  const btn = el('button', 'tilt-toggle');
+  btn.dataset.testid = 'tilt-toggle';
+  btn.setAttribute('role', 'switch');
+  const msg = el('div', 'tilt-msg');
+  msg.dataset.testid = 'tilt-msg';
+  const paint = (on: boolean) => {
+    btn.textContent = `Tilt steering: ${on ? 'On' : 'Off'}`;
+    btn.setAttribute('aria-checked', String(on));
+    btn.classList.toggle('on', on);
+  };
+  paint(t.on);
+  let busy = false;
+  btn.addEventListener('click', () => {
+    if (busy) return;
+    busy = true;
+    msg.textContent = '';
+    // onChange must run inside this tap: iOS only shows its permission prompt from a tap.
+    t.onChange(!t.on).then((r) => {
+      t.on = r.on;
+      paint(r.on);
+      msg.textContent = r.message ?? (r.on ? 'Hold the phone like a wheel. Straight = how you hold it at GO!' : '');
+      busy = false;
+    });
+  });
+  wrap.append(btn, msg);
+  return wrap;
+}
+
 const RING_R = 30;
 const RING_C = 2 * Math.PI * RING_R;
 
@@ -287,7 +324,7 @@ export class Hud {
     this.screen.hidden = false;
   }
 
-  showSelect(chars: Character[], portraits: Map<string, string>, onStart: (id: string) => void): void {
+  showSelect(chars: Character[], portraits: Map<string, string>, onStart: (id: string) => void, tilt?: TiltToggle): void {
     this.hideRace();
     this.screen.replaceChildren();
     this.screen.className = 'screen select';
@@ -337,7 +374,10 @@ export class Hud {
     start.addEventListener('click', () => {
       if (chosen) onStart(chosen);
     });
-    this.screen.append(h, row, start);
+    const bottom = el('div', 'select-bottom');
+    if (tilt) bottom.append(tiltSwitch(tilt));
+    bottom.append(start);
+    this.screen.append(h, row, bottom);
     this.screen.hidden = false;
   }
 

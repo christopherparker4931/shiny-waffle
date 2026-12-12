@@ -113,6 +113,8 @@ export class Controls {
   private bound = new Map<number, 'steer' | 'brake' | 'drift' | 'special' | null>();
   private current = new Map<number, Zone>(); // zone each pointer currently holds
   private keys = new Set<string>();
+  /** True while a finger or key holds ◀ or ▶ (it then wins over tilt steering). */
+  steerHeld = false;
 
   constructor(private el: HTMLElement) {
     el.style.touchAction = 'none';
@@ -189,6 +191,7 @@ export class Controls {
     const left = held.has('left') || k.has('ArrowLeft') || k.has('KeyA');
     const right = held.has('right') || k.has('ArrowRight') || k.has('KeyD');
     this.state.steer = (right ? 1 : 0) - (left ? 1 : 0);
+    this.steerHeld = left || right;
     this.state.brake = held.has('brake') || k.has('ArrowDown') || k.has('KeyS');
     this.state.drift = held.has('drift') || k.has('Space');
     this.state.special = held.has('special') || k.has('ShiftLeft') || k.has('ShiftRight');

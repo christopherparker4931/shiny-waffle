@@ -106,7 +106,7 @@ silhouettes, colour, portraits and catchphrases.
 - Drift-to-boost: hold drift while turning to charge; release for a short
   boost. Charge levels shown by spark colour on the kart.
 - Off-track surfaces slow the kart; walls bounce it softly (no hard stops).
-- Optional tilt steering in settings (stretch goal; iOS needs a permission tap).
+- Optional tilt steering: a switch on the select screen, off by default (iOS permission asked from the tap). Calibrated at GO!, 3° dead zone, full lock at 25°, smoothed; ◀ ▶ win over tilt; remembered on the device. Built 2026-12-12.
 
 ### 8.4 Characters (original cast, 6)
 Each has: silhouette, colour palette, kart shape, portrait, catchphrase,

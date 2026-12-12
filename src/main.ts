@@ -13,6 +13,7 @@ import { DebugOverlay, debugEnabled } from './ui/debug';
 import { installGestureGuards } from './ui/gestures';
 import { Hud, type ResultRow } from './ui/hud';
 import { Controls, type ControlLayout } from './ui/touch';
+import { NO_DATA_MS, TiltInput, requestTiltPermission, tiltSupported } from './ui/tilt';
 
 const INTRO = 1.0; // s of "ROUND 1 — RACE!" before the 3-2-1 countdown
 const GO_SHOW = 0.8; // s "GO!" stays up
@@ -72,6 +73,44 @@ function layout(): ControlLayout {
 const isPortrait = (): boolean => window.innerHeight > window.innerWidth;
 let paused = false;
 
+// ---------- tilt steering ----------
+
+const settings = safeStorage();
+const TILT_KEY = 'shiny-waffle.tilt';
+const tilt = new TiltInput();
+let tiltOn = tiltSupported() && settings.get(TILT_KEY) === '1';
+let playerSteer = 0; // the steering the player kart got on the last step (debug hook)
+
+/** Switch tilt on or off from a tap on the select screen. */
+function setTilt(want: boolean): Promise<{ on: boolean; message?: string }> {
+  if (!want) {
+    tiltOn = false;
+    settings.set(TILT_KEY, '0');
+    tilt.stop();
+    return Promise.resolve({ on: false });
+  }
+  // First statement in the tap: iOS shows its permission prompt only from a tap.
+  return requestTiltPermission().then((ok) => {
+    if (!ok) return { on: false, message: 'Tilt was not allowed. Close and reopen Safari to be asked again.' };
+    tilt.start();
+    return new Promise((done) => {
+      const t0 = performance.now();
+      const wait = () => {
+        if (tilt.roll !== null) {
+          tiltOn = true;
+          settings.set(TILT_KEY, '1');
+          tilt.stop(); // listens again when the race starts
+          done({ on: true });
+        } else if (performance.now() - t0 > NO_DATA_MS) {
+          tilt.stop();
+          done({ on: false, message: 'No tilt sensor found on this device.' });
+        } else setTimeout(wait, 50);
+      };
+      wait();
+    });
+  });
+}
+
 function relayout(): void {
   const l = layout();
   hud.layoutButtons(l);
@@ -119,6 +158,7 @@ function resume(): void {
   suspended = null;
   hud.hideOverlay();
   controls?.releaseAll();
+  tilt.calibrate(); // after a pause the phone is held differently: that is straight now
   loop.reset(); // no catch-up burst
   lastNow = performance.now();
   qualityAcc = -QUALITY_WARMUP;
@@ -159,6 +199,7 @@ canvas.addEventListener('webglcontextrestored', () => {
 function step(dt: number): void {
   if (mode !== 'race' || !race) return;
   if (intro > 0) {
+    if (tiltOn) tilt.calibrate();
     intro = Math.max(0, intro - dt);
     return;
   }
@@ -173,7 +214,15 @@ function step(dt: number): void {
       // Special is edge-triggered: fires only on the step the button goes down.
       const special = s.special && !prevSpecial;
       prevSpecial = s.special;
-      inputs.set(r.id, { steer: s.steer, brake: s.brake, drift: s.drift, special });
+      let steer = s.steer;
+      if (tiltOn) {
+        // Until GO! the way the phone is held becomes straight ahead. ◀ ▶ win over tilt.
+        if (race.phase === 'countdown') tilt.calibrate();
+        const t = tilt.update(dt);
+        if (!controls?.steerHeld) steer = t;
+      }
+      playerSteer = steer;
+      inputs.set(r.id, { steer, brake: s.brake, drift: s.drift, special });
     } else {
       const ai = ais.get(r.id);
       inputs.set(r.id, ai && race.phase !== 'countdown' ? ai(r, race, track) : IDLE);
@@ -295,7 +344,7 @@ function showSelect(): void {
     portraits = new Map(CHARACTERS.map((c) => [c.id, renderPortrait(c, 192).toDataURL('image/png')]));
     disposePortraitRenderer(); // cached as data URLs: free the second WebGL context
   }
-  hud.showSelect(CHARACTERS, portraits, startRace);
+  hud.showSelect(CHARACTERS, portraits, startRace, tiltSupported() ? { on: tiltOn, onChange: setTilt } : undefined);
 }
 
 function startRace(charId: string): void {
@@ -310,6 +359,14 @@ function startRace(charId: string): void {
   padEl.hidden = false;
   controls = new Controls(padEl);
   controls.layout(layout());
+  if (tiltOn) {
+    // Start runs from a tap. After a reload iOS must be asked again; when allowed earlier in this
+    // visit it answers at once with no prompt.
+    requestTiltPermission().then((ok) => {
+      if (!ok) tilt.stop();
+    });
+    tilt.start();
+  }
   intro = INTRO;
   finishedFor = 0;
   qualityAcc = -QUALITY_WARMUP;
@@ -327,6 +384,7 @@ function endRace(): void {
   }
   controls?.dispose();
   controls = null;
+  tilt.stop();
   padEl.hidden = true;
   world.clearRacers();
   race = null;
@@ -367,7 +425,7 @@ showTitle();
 // Debug-only test hooks (absent without ?debug).
 if (DEBUG) {
   const w = window as unknown as { __game: () => unknown; __finishPlayer: () => void };
-  w.__game = () => ({ mode, phase: race?.phase ?? null, time: race?.time ?? 0, paused, suspended, pixelRatio, input: { ...(controls?.state ?? IDLE) } });
+  w.__game = () => ({ mode, phase: race?.phase ?? null, time: race?.time ?? 0, paused, suspended, pixelRatio, input: { ...(controls?.state ?? IDLE) }, tiltOn, playerSteer });
   /** Marks the player as finished now (one lap at the current time), so results come up in 3 s. */
   w.__finishPlayer = () => {
     if (!race || race.phase !== 'racing') return;
