@@ -99,17 +99,35 @@ function wheels(g: Group, tyre: Material, hub: Material, r = 0.24, zf = 0.52, zr
   }
 }
 
-// ---------------- Ember Vale: forge-smith ----------------
+// ---------------- Faces ----------------
+// Chunky oversized head with a flattened skin face plate facing +z, so the face reads small on a phone.
+const HEAD_W = 0.62;
+
+/**
+ * Head ball + face plate + two dark eyes. Returns the z of the face front.
+ * `eyeH` lets a character have calm (thin) or wide eyes.
+ */
+function head(g: Group, skin: Material, eye: Material, cx: number, cy: number, cz: number, eyeH = 0.11): number {
+  part(g, BALL, skin, [cx, cy, cz], [HEAD_W, HEAD_W * 1.02, HEAD_W * 0.9]);
+  const front = cz + 0.26;
+  part(g, BOX, skin, [cx, cy - 0.03, front - 0.06], [0.36, 0.3, 0.12]);
+  for (const s of [1, -1]) {
+    part(g, BOX, eye, [cx + s * 0.095, cy + 0.03, front + 0.005], [0.085, eyeH, 0.03]);
+  }
+  return front;
+}
+
+// ---------------- Ember Vale: forge-smith ninja ----------------
 function buildEmberVale(c: Character): Group {
   const g = new Group();
   const orange = mat(c.colors.primary);
   const charcoal = mat(c.colors.secondary);
-  const skin = mat('#c98a5e');
-  const leather = mat('#7a4a2a');
-  const glow = mat('#ff9a2e', true);
-  const hair = mat('#8a2c1c');
+  const skin = mat('#eab896');
+  const leather = mat('#6e4127');
+  const brass = mat('#c9a03c');
+  const glow = mat('#ff4b2b', true);
 
-  wheels(g, charcoal, glow);
+  wheels(g, charcoal, brass);
 
   // Anvil kart: wide orange top on a narrow waist, horn pointing forward.
   part(g, BOX, charcoal, [0, 0.28, -0.05], [0.9, 0.18, 1.2]);
@@ -118,115 +136,147 @@ function buildEmberVale(c: Character): Group {
   part(g, CONE4, orange, [0, 0.64, 0.74], [0.42, 0.55, 0.3], [Math.PI / 2, Math.PI / 4, 0]);
   part(g, BOX, orange, [0, 0.66, -0.72], [0.5, 0.16, 0.2]);
 
-  // Chimney exhaust with glowing coals at the top.
-  part(g, CYL, charcoal, [-0.36, 1.05, -0.58], [0.2, 0.8, 0.2]);
-  part(g, CYL, charcoal, [-0.36, 1.48, -0.58], [0.3, 0.1, 0.3]);
-  part(g, CYL, glow, [-0.36, 1.54, -0.58], [0.22, 0.04, 0.22]);
+  // Chimney exhaust with glowing coals and a few sparks.
+  part(g, CYL, charcoal, [-0.42, 1.05, -0.62], [0.2, 0.8, 0.2]);
+  part(g, CYL, brass, [-0.42, 1.48, -0.62], [0.3, 0.1, 0.3]);
+  part(g, CYL, glow, [-0.42, 1.54, -0.62], [0.22, 0.04, 0.22]);
+  for (const [x, y, z] of [[-0.38, 1.7, -0.66], [-0.5, 1.82, -0.6], [-0.36, 1.94, -0.7]] as const) {
+    part(g, GEM, glow, [x, y, z], [0.07, 0.07, 0.07]);
+  }
 
-  // Driver: torso, leather apron, bare forearms.
-  part(g, BOX, charcoal, [0, 1.02, -0.18], [0.5, 0.5, 0.34]);
-  part(g, BOX, leather, [0, 0.98, 0.0], [0.44, 0.56, 0.04]);
-  part(g, BOX, leather, [0, 1.2, -0.17], [0.52, 0.06, 0.36]);
+  // Driver: orange wrap, leather apron with brass buckle, bare forearms.
+  part(g, BOX, orange, [0, 1.02, -0.16], [0.5, 0.5, 0.34]);
+  part(g, BOX, charcoal, [0, 1.02, -0.16], [0.08, 0.52, 0.36], [0, 0, 0.6]);
+  part(g, BOX, leather, [0, 0.96, 0.02], [0.42, 0.52, 0.04]);
+  part(g, BOX, leather, [0, 1.16, -0.15], [0.52, 0.06, 0.36]);
+  part(g, BOX, brass, [0, 1.16, 0.03], [0.1, 0.08, 0.03]);
   for (const s of [1, -1]) {
     part(g, BOX, orange, [s * 0.31, 1.12, -0.12], [0.16, 0.2, 0.2]);
     part(g, BOX, skin, [s * 0.27, 0.98, 0.12], [0.13, 0.12, 0.38], [0.35, 0, 0]);
   }
   part(g, CYL, charcoal, [0, 0.92, 0.32], [0.36, 0.04, 0.36], [1.1, 0, 0]);
 
-  // Big head, auburn hair with bun, goggles on the forehead.
-  part(g, BALL, skin, [0, 1.52, -0.14], [0.56, 0.6, 0.54]);
-  part(g, BALL, hair, [0, 1.62, -0.2], [0.6, 0.48, 0.56]);
-  part(g, BALL, hair, [0, 1.86, -0.36], [0.28, 0.28, 0.28]);
-  part(g, BOX, hair, [0, 1.42, -0.38], [0.42, 0.3, 0.12]);
-  part(g, CYL, charcoal, [0, 1.62, -0.14], [0.6, 0.07, 0.58]);
-  for (const s of [1, -1]) {
-    part(g, CYL6, charcoal, [s * 0.13, 1.64, 0.11], [0.2, 0.08, 0.2], [Math.PI / 2 - 0.3, 0, 0]);
-    part(g, CYL6, glow, [s * 0.13, 1.645, 0.15], [0.15, 0.02, 0.15], [Math.PI / 2 - 0.3, 0, 0]);
-  }
+  // Charcoal neck scarf with a tail streaming back.
+  part(g, CYL, charcoal, [0, 1.28, -0.14], [0.44, 0.1, 0.4]);
+  part(g, BOX, charcoal, [0.12, 1.2, -0.42], [0.1, 0.24, 0.05], [0.5, 0, 0.2]);
 
-  // Oversized forge hammer slung across her back, glowing face.
+  // Short orange cape with a glowing hem, flaring back from the shoulders.
+  part(g, BOX, orange, [0, 1.0, -0.38], [0.56, 0.5, 0.05], [0.3, 0, 0]);
+  part(g, BOX, glow, [0, 0.761, -0.454], [0.58, 0.05, 0.07], [0.3, 0, 0]);
+
+  // Hammer-blade slung across the back: leather haft, charcoal head, brass blade.
   const hammer = new Group();
-  hammer.position.set(0.05, 1.25, -0.42);
+  hammer.position.set(0.05, 1.22, -0.5);
   hammer.rotation.set(0, 0, -0.55);
   g.add(hammer);
-  part(hammer, CYL, leather, [0, 0, 0], [0.09, 1.3, 0.09]);
-  part(hammer, BOX, glow, [0, 0.74, 0], [0.56, 0.32, 0.32]);
-  part(hammer, BOX, charcoal, [0.31, 0.74, 0], [0.08, 0.38, 0.38]);
-  part(hammer, BOX, charcoal, [-0.31, 0.74, 0], [0.08, 0.38, 0.38]);
+  part(hammer, CYL, leather, [0, 0, 0], [0.08, 1.2, 0.08]);
+  part(hammer, BOX, charcoal, [0, 0.66, 0], [0.34, 0.24, 0.24]);
+  part(hammer, BOX, brass, [-0.2, 0.66, 0], [0.06, 0.28, 0.28]);
+  part(hammer, CONE4, brass, [0.34, 0.66, 0], [0.34, 0.36, 0.06], [0, 0, -Math.PI / 2]);
 
-  headAnchor(g, 0, 1.55, 0.13);
+  // Big head: grin, black hair with a top-knot tied by a red cord, goggles pushed up.
+  const hx = 0, hy = 1.56, hz = -0.1;
+  const front = head(g, skin, charcoal, hx, hy, hz);
+  part(g, BOX, charcoal, [0, hy - 0.11, front + 0.005], [0.16, 0.035, 0.03]);
+  for (const s of [1, -1]) {
+    part(g, BOX, charcoal, [s * 0.09, hy - 0.09, front + 0.005], [0.05, 0.035, 0.03], [0, 0, s * 0.6]);
+  }
+  part(g, BALL, charcoal, [0, hy + 0.1, hz - 0.11], [0.66, 0.52, 0.6]);
+  part(g, BALL, charcoal, [0, hy + 0.42, hz - 0.08], [0.26, 0.24, 0.26]);
+  part(g, CYL, glow, [0, hy + 0.32, hz - 0.08], [0.17, 0.06, 0.17]);
+  part(g, BOX, glow, [0.03, hy + 0.24, hz - 0.22], [0.04, 0.2, 0.03], [0.5, 0, 0.3]);
+  part(g, CYL, leather, [0, hy + 0.18, hz], [0.62, 0.05, 0.58]);
+  for (const s of [1, -1]) {
+    part(g, CYL6, brass, [s * 0.12, hy + 0.2, hz + 0.25], [0.18, 0.07, 0.18], [Math.PI / 2 - 0.5, 0, 0]);
+    part(g, CYL6, glow, [s * 0.12, hy + 0.205, hz + 0.28], [0.13, 0.02, 0.13], [Math.PI / 2 - 0.5, 0, 0]);
+  }
+
+  headAnchor(g, hx, hy, front);
   return g;
 }
 
-// ---------------- Tidecaller: sea warrior ----------------
+// ---------------- Tidecaller: sea ninja ----------------
 function buildTidecaller(c: Character): Group {
   const g = new Group();
-  const green = mat(c.colors.primary);
+  const teal = mat(c.colors.primary);
   const coral = mat(c.colors.secondary);
-  const skin = mat('#8a5a3c');
-  const pearl = mat('#f2e6cf');
-  const dark = mat('#1d3a40');
-  const glow = mat('#7ff6ff', true);
+  const sand = mat('#e8d2a0');
+  const skin = mat('#7b4a2c');
+  const dark = mat('#1a2426');
 
-  wheels(g, dark, pearl, 0.23);
+  wheels(g, dark, sand, 0.23);
 
-  // Shell hull: a ribbed half-shell over a pearl keel.
-  part(g, BOX, pearl, [0, 0.3, 0], [0.8, 0.12, 1.4]);
-  part(g, DOME, green, [0, 0.32, 0], [1.1, 0.9, 1.65]);
+  // Shell hull: a ribbed half-shell over a sand keel.
+  part(g, BOX, sand, [0, 0.3, 0], [0.8, 0.12, 1.4]);
+  part(g, DOME, teal, [0, 0.32, 0], [1.1, 0.9, 1.65]);
   for (const x of [-0.28, 0, 0.28]) {
-    part(g, BOX, pearl, [x, 0.64, 0.25], [0.06, 0.06, 0.7], [0.35, 0, 0]);
+    part(g, BOX, sand, [x, 0.64, 0.25], [0.06, 0.06, 0.7], [0.35, 0, 0]);
   }
 
-  // Fins: two swept side fins and a tall dorsal fin at the back.
+  // Fins: two swept side fins and a tall tail fin at the back.
   for (const s of [1, -1]) {
     part(g, FIN, coral, [s * 0.5, 0.42, -0.2], [s * 0.42, 0.34, 0.05], [0, -s * Math.PI / 2 + s * 0.35, 0]);
   }
   part(g, FIN, coral, [0, 0.6, -0.88], [0.62, 0.78, 0.07], [0, -Math.PI / 2, 0]);
 
-  // Driver: broad torso, huge spiked coral shoulder plates.
-  part(g, BOX, green, [0, 1.0, -0.08], [0.52, 0.5, 0.34]);
-  part(g, BOX, pearl, [0, 0.88, 0.1], [0.4, 0.08, 0.04]);
+  // Driver: teal wrap with a sand wave pattern and belt.
+  part(g, BOX, teal, [0, 1.0, -0.08], [0.54, 0.5, 0.34]);
+  part(g, BOX, sand, [0, 0.8, -0.08], [0.56, 0.07, 0.36]);
+  for (const row of [0.98, 1.1]) {
+    for (let i = 0; i < 4; i++) {
+      const s = i % 2 ? 1 : -1;
+      part(g, BOX, sand, [-0.18 + i * 0.12, row, 0.095], [0.1, 0.03, 0.02], [0, 0, s * 0.6]);
+    }
+  }
+
+  // Coral shoulder plates with spikes; teal forearms with coral fins.
   for (const s of [1, -1]) {
-    part(g, GEM, coral, [s * 0.42, 1.24, -0.08], [0.56, 0.34, 0.52]);
-    part(g, CONE, coral, [s * 0.56, 1.5, 0.02], [0.16, 0.36, 0.16], [0, 0, -s * 0.55]);
-    part(g, CONE, coral, [s * 0.46, 1.46, -0.24], [0.14, 0.3, 0.14], [-0.45, 0, -s * 0.35]);
-    part(g, BOX, skin, [s * 0.28, 0.95, 0.16], [0.13, 0.12, 0.36], [0.35, 0, 0]);
+    part(g, GEM, coral, [s * 0.38, 1.22, -0.08], [0.42, 0.26, 0.42]);
+    part(g, CONE, coral, [s * 0.5, 1.4, -0.06], [0.12, 0.28, 0.12], [0, 0, -s * 0.7]);
+    part(g, CONE, coral, [s * 0.44, 1.36, -0.24], [0.1, 0.22, 0.1], [-0.5, 0, -s * 0.5]);
+    part(g, BOX, teal, [s * 0.29, 0.97, 0.15], [0.14, 0.13, 0.38], [0.35, 0, 0]);
+    part(g, BOX, skin, [s * 0.27, 0.9, 0.36], [0.11, 0.1, 0.1], [0.35, 0, 0]);
+    part(g, FIN, coral, [s * 0.36, 1.0, 0.04], [0.04, 0.2, 0.26], [0.35, Math.PI, 0]);
   }
   part(g, CYL, dark, [0, 0.9, 0.34], [0.34, 0.04, 0.34], [1.1, 0, 0]);
 
-  // Big head with a tall spiral conch helmet sweeping backwards.
-  part(g, BALL, skin, [0, 1.5, -0.04], [0.5, 0.54, 0.48]);
-  part(g, BOX, glow, [0, 1.52, 0.2], [0.34, 0.06, 0.04]);
-  part(g, DOME, pearl, [0, 1.58, -0.06], [0.58, 0.5, 0.56]);
-  const conch = new Group();
-  conch.position.set(0, 1.78, -0.14);
-  conch.rotation.set(-1.15, 0, 0);
-  g.add(conch);
-  part(conch, CONE, pearl, [0, 0.24, 0], [0.54, 0.5, 0.54]);
-  part(conch, CYL6, coral, [0, 0.12, 0], [0.42, 0.06, 0.42], [0.1, 0, 0.12]);
-  part(conch, CYL6, coral, [0, 0.32, 0], [0.3, 0.05, 0.3], [0.1, 0, -0.12]);
-  part(conch, CONE, coral, [0, 0.54, 0], [0.12, 0.16, 0.12]);
+  // Big head: calm eyes, short beard, short hair; scallop-shell hood pushed back.
+  const hx = 0, hy = 1.53, hz = -0.02;
+  const front = head(g, skin, dark, hx, hy, hz, 0.05);
+  for (const s of [1, -1]) {
+    part(g, BOX, dark, [s * 0.095, hy + 0.1, front + 0.005], [0.1, 0.03, 0.03]);
+  }
+  part(g, BOX, dark, [0, hy - 0.17, hz + 0.17], [0.36, 0.11, 0.2]);
+  part(g, BOX, dark, [0, hy - 0.1, front + 0.005], [0.14, 0.04, 0.03]);
+  part(g, BALL, dark, [0, hy + 0.1, hz - 0.08], [0.64, 0.46, 0.6]);
+  part(g, CYL, teal, [0, 1.28, -0.1], [0.46, 0.1, 0.42]);
+  // Hood: a shell bowl open to the front, sitting behind the head, ribs fanning on its back.
+  part(g, DOME, sand, [0, hy + 0.04, hz - 0.2], [1.0, 0.38, 0.96], [-Math.PI / 2, 0, 0]);
+  for (const a of [-1.0, -0.5, 0, 0.5, 1.0]) {
+    part(g, BOX, coral, [Math.sin(a) * 0.2, hy + 0.04 + Math.cos(a) * 0.24, hz - 0.36], [0.05, 0.46, 0.06], [0, 0, -a]);
+  }
+  part(g, BOX, coral, [0, hy - 0.38, hz - 0.22], [0.3, 0.1, 0.12]);
 
-  headAnchor(g, 0, 1.55, 0.2);
+  headAnchor(g, hx, hy, front);
   return g;
 }
 
-// ---------------- Iron Mantis: clockwork insect ----------------
+// ---------------- Iron Mantis: clockwork ninja ----------------
 function buildIronMantis(c: Character): Group {
   const g = new Group();
-  const brass = mat(c.colors.primary);
-  const olive = mat(c.colors.secondary);
-  const iron = mat('#33302b');
-  const eye = mat('#9cff3a', true);
-  const copper = mat('#c4683a');
+  const ivory = mat(c.colors.primary);
+  const red = mat(c.colors.secondary);
+  const steel = mat('#8f9aa6');
+  const skin = mat('#c68c5a');
+  const dark = mat('#2a2421');
 
-  wheels(g, iron, copper, 0.22, 0.55, 0.52, 0.48);
+  wheels(g, dark, steel, 0.22, 0.55, 0.52, 0.48);
 
-  // Low chassis rail and segmented abdomen at the back.
-  part(g, BOX, iron, [0, 0.36, 0], [0.4, 0.12, 1.3]);
-  part(g, BALL, olive, [0, 0.66, -0.42], [0.66, 0.5, 0.95]);
-  for (const z of [-0.2, -0.45, -0.7]) {
-    part(g, CYL, brass, [0, 0.66, z], [0.6 - Math.abs(z + 0.45) * 0.5, 0.05, 0.48 - Math.abs(z + 0.45) * 0.4], [Math.PI / 2, 0, 0]);
+  // Low chassis rail and a red segmented pod at the back.
+  part(g, BOX, dark, [0, 0.36, 0], [0.4, 0.12, 1.3]);
+  part(g, BALL, red, [0, 0.62, -0.5], [0.66, 0.44, 0.8]);
+  for (const z of [-0.3, -0.5, -0.7]) {
+    part(g, CYL, ivory, [0, 0.62, z], [0.6 - Math.abs(z + 0.5) * 0.6, 0.05, 0.42 - Math.abs(z + 0.5) * 0.5], [Math.PI / 2, 0, 0]);
   }
 
   // Six spiky legs, three per side, knees high, feet out to the wheels.
@@ -236,43 +286,65 @@ function buildIronMantis(c: Character): Group {
       leg.position.set(s * 0.16, 0.48, z);
       leg.rotation.set(0, s * splay * 0.6, 0);
       g.add(leg);
-      part(leg, BOX, olive, [s * 0.22, 0.14, 0], [0.46, 0.08, 0.08], [0, 0, s * 0.55]);
-      part(leg, BOX, olive, [s * 0.54, 0.08, 0], [0.08, 0.44, 0.08], [0, 0, s * 0.5]);
-      part(leg, CONE4, brass, [s * 0.43, 0.38, 0], [0.1, 0.26, 0.1]);
+      part(leg, BOX, dark, [s * 0.22, 0.14, 0], [0.46, 0.08, 0.08], [0, 0, s * 0.55]);
+      part(leg, BOX, dark, [s * 0.54, 0.08, 0], [0.08, 0.44, 0.08], [0, 0, s * 0.5]);
+      part(leg, CONE4, steel, [s * 0.43, 0.38, 0], [0.1, 0.26, 0.1]);
     }
   }
 
-  // Upright thorax rising forward, triangular head with big glowing eyes.
-  part(g, BOX, brass, [0, 0.82, 0.18], [0.34, 0.62, 0.3], [0.45, 0, 0]);
-  part(g, BOX, olive, [0, 1.14, 0.32], [0.24, 0.24, 0.22], [0.45, 0, 0]);
-  part(g, CONE, brass, [0, 1.38, 0.42], [0.66, 0.42, 0.36], [Math.PI, 0, 0]);
-  for (const s of [1, -1]) {
-    part(g, BALL, eye, [s * 0.27, 1.46, 0.44], [0.22, 0.26, 0.22]);
-    // Antennae sweeping up and back.
-    part(g, CYL6, iron, [s * 0.12, 1.86, 0.3], [0.03, 0.62, 0.03], [-0.35, 0, -s * 0.35]);
-    part(g, GEM, copper, [s * 0.23, 2.16, 0.2], [0.07, 0.07, 0.07]);
-  }
+  // Driver: ivory jacket, red sash across the chest and at the waist.
+  part(g, BOX, ivory, [0, 0.98, 0.0], [0.5, 0.5, 0.32]);
+  part(g, BOX, red, [0, 1.0, 0.0], [0.6, 0.1, 0.35], [0, 0, 0.75]);
+  part(g, BOX, red, [-0.22, 0.8, 0.17], [0.12, 0.12, 0.04], [0, 0, 0.75]);
+  part(g, BOX, red, [-0.25, 0.68, 0.17], [0.07, 0.2, 0.03], [0, 0, -0.25]);
+  part(g, CYL, ivory, [0, 1.26, -0.02], [0.4, 0.08, 0.36]);
 
-  // Folded mantis arms: upper arm forward, spiked forearm folded back up.
+  // Big steel clockwork gauntlets raised in a mantis-claw stance.
   for (const s of [1, -1]) {
-    part(g, BOX, olive, [s * 0.24, 1.0, 0.5], [0.13, 0.13, 0.5], [0.6, 0, 0]);
-    part(g, BOX, brass, [s * 0.24, 1.02, 0.66], [0.12, 0.5, 0.12], [-0.3, 0, 0]);
-    for (const y of [0.88, 1.02, 1.16]) {
-      part(g, CONE4, iron, [s * 0.24, y, 0.76 - (y - 0.88) * 0.3], [0.06, 0.18, 0.06], [Math.PI / 2, 0, 0]);
+    part(g, BOX, ivory, [s * 0.32, 1.1, 0.08], [0.15, 0.15, 0.36], [0.5, 0, 0]);
+    part(g, BOX, steel, [s * 0.36, 1.12, 0.36], [0.22, 0.36, 0.22], [-0.35, 0, 0]);
+    part(g, CYL6, red, [s * 0.36, 1.02, 0.32], [0.25, 0.05, 0.25], [-0.35, 0, 0]);
+    part(g, BOX, steel, [s * 0.36, 1.3, 0.5], [0.2, 0.12, 0.2], [0.5, 0, 0]);
+    for (const dx of [-0.06, 0.06]) {
+      part(g, CONE4, steel, [s * 0.36 + dx, 1.22, 0.62], [0.06, 0.24, 0.06], [2.2, 0, 0]);
     }
   }
 
-  // Clockwork wind-up key on the abdomen (spins on the turntable).
-  const key = new Group();
-  key.name = SPINNER;
-  key.position.set(0, 1.1, -0.5);
-  g.add(key);
-  part(key, CYL6, copper, [0, -0.06, 0], [0.07, 0.16, 0.07]);
-  part(key, CYL6, copper, [0, 0.1, 0], [0.12, 0.08, 0.12]);
-  part(key, BOX, copper, [0.17, 0.14, 0], [0.2, 0.2, 0.04], [0, 0, Math.PI / 4]);
-  part(key, BOX, copper, [-0.17, 0.14, 0], [0.2, 0.2, 0.04], [0, 0, Math.PI / 4]);
+  // Big head: focused brows, dark hair with a long braid, red headband with a steel mantis badge.
+  const hx = 0, hy = 1.56, hz = 0.0;
+  const front = head(g, skin, dark, hx, hy, hz, 0.08);
+  for (const s of [1, -1]) {
+    part(g, BOX, dark, [s * 0.1, hy + 0.11, front + 0.005], [0.12, 0.035, 0.03], [0, 0, s * 0.32]);
+  }
+  part(g, BOX, dark, [0, hy - 0.11, front + 0.005], [0.1, 0.03, 0.03]);
+  part(g, BALL, dark, [0, hy + 0.1, hz - 0.1], [0.66, 0.5, 0.6]);
+  part(g, CYL, red, [0, hy + 0.17, hz - 0.02], [0.64, 0.07, 0.58]);
+  part(g, CONE4, steel, [0, hy + 0.17, front + 0.02], [0.14, 0.12, 0.04], [0, 0, Math.PI]);
+  for (const s of [1, -1]) {
+    part(g, BOX, red, [s * 0.07, hy + 0.08, hz - 0.36], [0.06, 0.26, 0.03], [0.5, 0, s * 0.35]);
+  }
+  // Long braid falls from behind her ear over the shoulder onto the jacket front.
+  for (let i = 0; i < 4; i++) {
+    part(g, GEM, dark, [-0.27 + i * 0.015, hy - 0.14 - i * 0.14, hz - 0.08 + i * 0.09], [0.13, 0.17, 0.13]);
+  }
+  part(g, CYL6, red, [-0.21, hy - 0.7, hz + 0.24], [0.1, 0.06, 0.1]);
 
-  headAnchor(g, 0, 1.34, 0.6);
+  // Wind-up gear pack on her back: a steel housing with a gear that spins (axis along z).
+  part(g, BOX, steel, [0.06, 1.0, -0.24], [0.34, 0.38, 0.14]);
+  const gear = new Group();
+  gear.name = SPINNER;
+  gear.position.set(0.06, 1.0, -0.33);
+  gear.rotation.set(-Math.PI / 2, 0, 0);
+  g.add(gear);
+  part(gear, CYL, steel, [0, 0, 0], [0.38, 0.05, 0.38]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    part(gear, BOX, steel, [Math.cos(a) * 0.21, 0, Math.sin(a) * 0.21], [0.08, 0.05, 0.08], [0, -a, 0]);
+  }
+  part(gear, CYL6, red, [0, 0.04, 0], [0.12, 0.06, 0.12]);
+  part(gear, BOX, red, [0, 0.07, 0], [0.3, 0.03, 0.05]);
+
+  headAnchor(g, hx, hy, front);
   return g;
 }
 

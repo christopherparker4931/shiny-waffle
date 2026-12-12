@@ -10,14 +10,31 @@ import {
   getSpinner,
 } from '../../src/render/models';
 
-// Triangle counts of the approved look-dev v1 models (before merging).
-const EXPECTED_TRIANGLES: Record<string, number> = { emberVale: 940, tidecaller: 768, ironMantis: 1056 };
+// Triangle counts of the ninja-cast models (before merging).
+const EXPECTED_TRIANGLES: Record<string, number> = { emberVale: 1192, tidecaller: 1088, ironMantis: 1388 };
 
 function countMeshes(o: Object3D): number {
   let n = 0;
   o.traverse((x) => { if (x instanceof Mesh) n++; });
   return n;
 }
+
+// Ninja cast palettes, verbatim from docs/superpowers/specs/2026-12-12-ninja-cast-design.md.
+const NINJA_PALETTE: Record<string, { primary: string; secondary: string }> = {
+  emberVale: { primary: '#d9622b', secondary: '#2e2e36' },
+  tidecaller: { primary: '#1f8f8a', secondary: '#ff7a6b' },
+  ironMantis: { primary: '#efe6d2', secondary: '#c8243b' },
+};
+
+describe('ninja cast palette', () => {
+  it('matches the spec colours exactly', () => {
+    expect(Object.fromEntries(CHARACTERS.map((c) => [c.id, c.colors]))).toEqual(NINJA_PALETTE);
+  });
+  it('no two characters share a main colour', () => {
+    const all = CHARACTERS.flatMap((c) => [c.colors.primary, c.colors.secondary]);
+    expect(new Set(all).size).toBe(all.length);
+  });
+});
 
 describe('racer models', () => {
   for (const c of CHARACTERS) {
